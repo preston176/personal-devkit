@@ -61,6 +61,7 @@ The most-used family. One router skill (`clerk`) dispatches into framework-speci
 | `reverse-engineer-anything` | REA investigation playbook: routes a target (native binary, managed .NET, Electron/ASAR, APK, firmware, WASM, PE/ELF metadata, packet/HAR captures, live browser or Electron pages) to the right REA MCP tool, then works summary-first and keeps observations, inferences and unknowns separate with Evidence IDs. Also builds AgentEnv bundles of web apps. Fires when a question depends on a shipped binary or package, decompilation, or runtime evidence; skips plain source repos. Instructions only: the REA MCP server and engines (Ghidra, JADX, Binwalk, ...) need `npx rea-agents@latest setup` and their own installs. Source: [github.com/morluto/rea](https://github.com/morluto/rea/tree/main/.agents/skills/reverse-engineer-anything). |
 | `reverse-engineering` | Binary analysis reference: setup notes for the Ghidra (GhidrAssistMCP, GhidraMCP), IDA Pro, and radare2 MCP servers, step-by-step workflows for malware triage, vuln research, and CTF binaries, plus an r2 / Ghidra headless cheat sheet. Fires when you ask to disassemble, decompile, or analyze a binary. Docs only: the MCP servers and tools (`brew install radare2`, Ghidra) are separate installs. Source: [github.com/plurigrid/asi](https://github.com/plurigrid/asi/tree/main/plugins/asi/skills/reverse-engineering), installed via `skillfish`. |
 | `resilient-web-app` | Build-time defaults for web apps that survive backgrounded/idle tabs, expired sessions, and redeploys — no frozen spinners, stuck redirects, or hung actions. Fires when scaffolding a new web app/SPA, writing Server Actions, wiring auth/sessions, adding fetch/loading states, or adding SSE/WebSockets. Applied proactively, not just on review. |
+| `diagnosing-bugs` | Disciplined diagnosis loop for hard bugs and performance regressions: reproduce, hypothesize, instrument, bisect, fix, then verify, skipping phases only with a stated reason. Fires on "diagnose" / "debug this" or when something is broken, throwing, failing or slow. Ships helper agents and scripts. |
 | `tdd` | Test-first loop: red → green → refactor, with the reference material that makes the tests worth keeping — what a good test is, seams (test at public boundaries, never internals), where mocks belong, and the anti-patterns. Fires when you ask to build a feature or fix a bug test-first, say "red-green-refactor," or want integration tests. Reads `CONTEXT.md` and local ADRs first so test names match the project's domain language. |
 
 ---
@@ -80,6 +81,8 @@ The most-used family. One router skill (`clerk`) dispatches into framework-speci
 |---|---|
 | `context7-mcp` | Routes library / framework / SDK / API questions to the Context7 MCP server for current docs instead of relying on training data. Auto-installed by `npx ctx7 setup`. Companion rule at `~/.claude/rules/context7.md` makes this mandatory for any library question. |
 | `pdf-to-markdown` | Converts whole PDFs to clean Markdown so the agent can load the full document into context. Use when grep / page-by-page would miss something. |
+| `repo-docs` | Writes or refreshes a repo's engineering docs in my house style: README as an index plus a `docs/` folder of numbered, code-verified topic docs, glossary, known issues and diagrams. `disable-model-invocation`, so it only runs as `/repo-docs [doc-name]`. My own skill, vendored in `claude/skills/`. |
+| `clear-diagrams` | Draws diagrams in my house style (maroon outlines, numbered step badges on arrows, short plain labels) as PNG + SVG: overview/architecture, sequence and yes/no flowcharts. Fires whenever a diagram is needed for a doc, slide, HTML page or README; preferred over Mermaid/ASCII for human readers. Needs `python3` + Pillow. My own skill, vendored in `claude/skills/`. |
 | `claude-api` | Build / debug / optimize Claude API + Anthropic SDK apps. Handles prompt caching, model migrations between Claude versions, replacements for retired models. Fires on `anthropic` / `@anthropic-ai/sdk` imports or when adding tool use / batching / files / citations / memory. |
 
 ---
@@ -148,6 +151,7 @@ The official Expo skill family. Framework skills are open source; the `eas-*` sk
 | `impeccable` | Design and frontend quality: UX review, visual hierarchy, information architecture, accessibility, responsive behavior, theming, typography, spacing, color, motion, UX copy, error and empty states. Bundles an anti-pattern detector (`npx impeccable detect`) and installs PostToolUse + Stop hooks that check UI files as you edit. Run `/impeccable init` once per project to give it design context. Installed by its own CLI, not the skills marketplace. |
 | `shadcn` | Manages shadcn/ui components: add, search, fix, debug, style, compose. Triggers on `components.json` projects, `shadcn init`, or any preset code. |
 | `web-design-guidelines` | Reviews UI code for accessibility, UX, and Web Interface Guidelines compliance. Fires on "review my UI," "check accessibility," "audit design." |
+| `modern-web-guidance` | Google Chrome's searchable guide to current web platform practice (dialogs/popovers, anchor positioning, container queries, view transitions, scroll-driven animation, forms, CWV, passkeys, etc.). Marked mandatory for HTML/CSS/client JS work so the agent checks current APIs before writing them; skips backend, infra and tooling. |
 | `screen-demo` | Recording / capturing UI for demos. |
 
 ### Motion and design engineering (`emilkowalski/skills`)
@@ -220,6 +224,22 @@ These are the skills that operate on Claude Code itself rather than on your code
 
 ---
 
+## Offensive security — Claude-BugHunter bundle
+
+An 83-skill external-red-team / bug-bounty bundle from [`elementalsouls/Claude-BugHunter`](https://github.com/elementalsouls/Claude-BugHunter), plus 15 slash commands and the `cbh` recon CLI. Only for authorized testing (your own targets, signed engagements, bug-bounty programs in scope). It is **not** a `npx skills` package: it ships its own `install.sh`, which `scripts/install-skills.sh` runs (section 7) from a checkout at `~/security-research/Claude-BugHunter`. Skills auto-load by topic like any other; the slash commands + `cbh` are the orchestration layer.
+
+| Group | What it covers |
+|---|---|
+| `hunt-*` (58) | One skill per web/vuln class — `hunt-xss`, `hunt-sqli`, `hunt-ssrf`, `hunt-idor`, `hunt-oauth`, `hunt-graphql`, `hunt-jwt-crypto`, `hunt-race-condition`, `hunt-rce`, plus framework-specific ones (`hunt-nextjs`, `hunt-nodejs`, `hunt-laravel`, `hunt-springboot`, `hunt-aspnet`). Each fires when you're testing that class. |
+| Platform attack chains | `m365-entra-attack`, `okta-attack`, `hunt-sharepoint`, `vmware-vcenter-attack`, `enterprise-vpn-attack`, `cloud-iam-deep`, `hunt-k8s`, `apk-redteam-pipeline`, `ios-redteam-pipeline`. |
+| Recon & OSINT | `web2-recon`, `recon-scope-triage`, `offensive-osint`, `osint-methodology`, `hunt-subdomain`, `supply-chain-attack-recon`. |
+| Methodology & reporting | `bug-bounty`, `bb-methodology`, `redteam-mindset`, `report-writing`, `bugcrowd-reporting`, `triage-validation`, `evidence-hygiene`. |
+| Slash commands (15) | `/hunt`, `/recon`, `/scope`, `/surface`, `/triage`, `/validate`, `/report`, `/chain`, `/intel`, `/autopilot`, `/pickup`, `/remember`, `/memory-gc`, `/token-scan`, `/web3-audit`. |
+
+Burp MCP and the `hunt` shell scaffolder are optional and not installed by the devkit (the latter would edit `~/.zshrc`; add `source ~/.claude/scripts/hunt.sh` yourself if you want it). See the bundle's `INSTALL.md`. Uninstall with `bash ~/security-research/Claude-BugHunter/scripts/install.sh --uninstall`.
+
+---
+
 ## Plugins (enabled)
 
 Plugins bundle a set of skills + agents + slash commands under one install. Enabled via `/plugin install <name>` from inside Claude Code (see [`config.md`](./config.md) for the marketplace).
@@ -252,7 +272,8 @@ repo and path in `~/.agents/.skill-lock.json`.
 | [fallow-rs/fallow-skills](https://github.com/fallow-rs/fallow-skills) | `fallow` | marketplace |
 | [harbor-framework/harbor](https://github.com/harbor-framework/harbor) | `create-task` | marketplace |
 | [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) | `unslop` | marketplace (`pstack/skills`) |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | `grilling`, `grill-me`, `tdd` | marketplace |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | `grilling`, `grill-me`, `tdd`, `diagnosing-bugs` | marketplace |
+| [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | `modern-web-guidance` | marketplace |
 | [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) | all 8 `higgsfield-*` skills | marketplace |
 | [emilkowalski/skills](https://github.com/emilkowalski/skills) | `animate`, `animate-expo`, `emil-design-eng` | marketplace |
 | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max`, `design`, `banner-design`, `brand`, `design-system`, `slides`, `ui-styling` | `uipro init --ai claude --global` |
@@ -280,6 +301,7 @@ No upstream repo:
   `keybindings-help`, `loop`, `review`, `schedule`, `security-review`,
   `simplify`, `update-config`. They ship with the CLI and update with it.
 - **No source recorded:** `resilient-web-app` (vendored in `claude/skills/`).
+- **My own:** `clear-diagrams`, `repo-docs` (vendored in `claude/skills/`).
 
 ---
 
@@ -304,8 +326,8 @@ Find new skills via the `find-skills` skill inside Claude Code, or browse
 
 | Source | Where it lives | How it replicates |
 |---|---|---|
-| Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, tdd, Higgsfield, emilkowalski, REA) | symlink under `~/.claude/skills/` pointing into `~/.agents/skills/` | `npx skills add <owner/repo@skill> -g -y` |
-| Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design) | real folder under `~/.claude/skills/` | copied wholesale into `claude/skills/` in this repo. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
+| Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, tdd, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | symlink under `~/.claude/skills/` pointing into `~/.agents/skills/` | `npx skills add <owner/repo@skill> -g -y` |
+| Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | real folder under `~/.claude/skills/` | copied wholesale into `claude/skills/` in this repo. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
 | skillfish (reverse-engineering) | real folder under `~/.claude/skills/` with a `.skillfish.json` pin, also copied into `~/.codex`, `~/.gemini`, `~/.cline`, `~/.qwen`, `~/.github` | `npx -y skillfish add <owner/repo> <skill> --global --yes` (for repos that nest skills where `npx skills` can't find them) |
 | Auto-installed (context7-mcp) | real folder under `~/.claude/skills/` | comes for free with `npx ctx7 setup` |
 | Own installer (impeccable) | real folder under `~/.claude/skills/`, plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |

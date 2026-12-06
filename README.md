@@ -17,7 +17,7 @@ My personal dev environment — VS Code settings, 203 extensions, Claude Code MC
 ├── claude/                  ← everything Claude Code
 │   ├── config.md            ← MCP servers, skills, rules, plugins, model launchers
 │   ├── skills.md            ← what every installed skill does
-│   └── skills/              ← 7 standalone skills copied as-is (~110KB)
+│   └── skills/              ← 9 standalone skills copied as-is (~670KB)
 │
 ├── agent/                   ← drop-in agent prompts
 │   └── prompt.md            ← the dry-run import prompt to paste into your LLM
@@ -80,7 +80,7 @@ Steps:
    - Run `claude mcp list`. Compare ONLY against the non-claude.ai servers
      from claude/config.md: `context7`, `composio`, and the local stdio
      servers (`chrome-devtools`, `playwright`, `terraform`, `firebase`,
-     `excalidraw`, `rea`). Ignore the claude.ai connector table entirely.
+     `excalidraw`, `analytics-mcp`, `rea`). Ignore the claude.ai connector table entirely.
    - Check ~/.claude/skills/<name>/ for each skill listed in claude/skills.md.
    - Check ~/.claude/rules/context7.md.
    - Check ~/.claude/plugins/marketplaces/claude-plugins-official.

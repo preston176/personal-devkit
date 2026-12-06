@@ -88,8 +88,12 @@ MARKETPLACE_SKILLS=(
   "mattpocock/skills@grilling"
   "mattpocock/skills@grill-me"
 
-  # Test-driven development (github.com/mattpocock/skills)
+  # Test-driven development + bug diagnosis loop (github.com/mattpocock/skills)
   "mattpocock/skills@tdd"
+  "mattpocock/skills@diagnosing-bugs"
+
+  # Modern web platform guidance (github.com/GoogleChrome/modern-web-guidance)
+  "GoogleChrome/modern-web-guidance@modern-web-guidance"
 
   # Higgsfield creative suite (github.com/higgsfield-ai/skills)
   # All of these shell out to the `higgsfield` CLI and need an account.
@@ -141,6 +145,8 @@ echo "✅ Marketplace skills processed (${#MARKETPLACE_SKILLS[@]} packages)"
 # drizzle, pdf-to-markdown, flutter-development and godot record their
 # upstream in a `source:` line in their SKILL.md frontmatter (also listed in
 # claude/skills.md, "Where each skill comes from"). resilient-web-app has none.
+# clear-diagrams and repo-docs are my own (no upstream); clear-diagrams needs
+# python3 + Pillow to render.
 
 mkdir -p "$SKILLS_DST"
 
@@ -306,5 +312,29 @@ cat <<'EOF'
                         /plugin install mcpmarket-me
 
 EOF
+
+# ---------- 7. Claude-BugHunter (GitHub bundle, its own installer) ----------
+#
+# github.com/elementalsouls/Claude-BugHunter — 83 offensive-security hunt-*/
+# recon/report skills + 15 slash commands + the `cbh` CLI. Distributed as a
+# Claude Code plugin with its own idempotent install.sh, so it is NOT vendored
+# into claude/skills/ (too large) and NOT a `npx skills` package. We keep a
+# checkout and run its installer. --no-shell leaves ~/.zshrc untouched (the
+# optional `hunt` scaffolder would otherwise source itself from your rc; add
+# `source ~/.claude/scripts/hunt.sh` yourself if you want it).
+# Uninstall with:  bash ~/security-research/Claude-BugHunter/scripts/install.sh --uninstall
+
+BUGHUNTER_DIR="$HOME/security-research/Claude-BugHunter"
+echo "🐛 Installing Claude-BugHunter bundle..."
+if [ -d "$BUGHUNTER_DIR/.git" ]; then
+  git -C "$BUGHUNTER_DIR" pull --ff-only || echo "  (skipped pull: local changes or offline)"
+else
+  mkdir -p "$(dirname "$BUGHUNTER_DIR")"
+  git clone https://github.com/elementalsouls/Claude-BugHunter.git "$BUGHUNTER_DIR" \
+    || echo "  (skipped: clone failed)"
+fi
+[ -f "$BUGHUNTER_DIR/scripts/install.sh" ] \
+  && bash "$BUGHUNTER_DIR/scripts/install.sh" --no-shell \
+  || echo "  (skipped: installer not found)"
 
 echo "🎉 Done. Run \`ls ~/.claude/skills\` to confirm."

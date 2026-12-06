@@ -102,6 +102,7 @@ Note: `superpowers` is installed but currently **disabled** (`false`); `pr-revie
 | terraform | `docker run -i --rm hashicorp/terraform-mcp-server` |
 | firebase | `npx -y firebase-tools experimental:mcp` |
 | excalidraw | `npx -y @scofieldfree/excalidraw-mcp` |
+| analytics-mcp | `pipx run analytics-mcp` (Google Analytics 4; needs a GCP service-account key with GA access, passed via `GOOGLE_APPLICATION_CREDENTIALS` + `GOOGLE_PROJECT_ID`) |
 | rea | `npx -y rea-agents@6.8.0 mcp` (needs Node 22.23.4+, 24.22.1+ or 26.12.1+; native decompilation needs Ghidra, see [REA + Ghidra](#rea--ghidra-macos-arm64); JADX not set up) |
 
 ### Replication commands
@@ -139,6 +140,10 @@ claude mcp add playwright      -- npx -y @automatalabs/mcp-server-playwright
 claude mcp add terraform       -- docker run -i --rm hashicorp/terraform-mcp-server
 claude mcp add firebase        -- npx -y firebase-tools experimental:mcp
 claude mcp add excalidraw      -- npx -y @scofieldfree/excalidraw-mcp
+claude mcp add analytics-mcp -s user \
+  -e GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/gcloud/keys/<ga4-sa>.json" \
+  -e GOOGLE_PROJECT_ID=<your-gcp-project-id> \
+  -- pipx run analytics-mcp
 # rea: let its own setup write the entry (backs up ~/.claude.json, keeps the skills.sh skill).
 # Export GHIDRA_INSTALL_DIR + JAVA_HOME first so it records them; see REA + Ghidra below.
 npx -y rea-agents@latest setup --client claude_code --skill=false
@@ -233,16 +238,20 @@ rerun with the new `GHIDRA_INSTALL_DIR`.
 - `eas-app-stores`
 
 **General dev**
+- `clear-diagrams` _(my own, vendored in `claude/skills/`)_
 - `code-structure` _(source: `michaelshimeles/rstack`)_
 - `context7-mcp` _(installed by `npx ctx7 setup`)_
 - `create-task`
+- `diagnosing-bugs` _(marketplace: `mattpocock/skills`)_
 - `drizzle`
 - `fallow`
 - `find-skills`
 - `flutter-development`
 - `godot`
 - `grilling` + `grill-me` _(marketplace: `mattpocock/skills`)_
+- `modern-web-guidance` _(marketplace: `GoogleChrome/modern-web-guidance`)_
 - `pdf-to-markdown`
+- `repo-docs` _(my own, vendored in `claude/skills/`; `/repo-docs` only)_
 - `resilient-web-app`
 - `reverse-engineer-anything` _(marketplace: `morluto/rea`)_
 - `reverse-engineering` _(skillfish: `plurigrid/asi`)_

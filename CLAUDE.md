@@ -28,7 +28,7 @@ If a user pastes it, follow it verbatim.
 ```
 vscode/    settings.json, keybindings.json, extensions.txt — overwritten on apply
 claude/    config.md (MCP / skills / rules / plugins ref), skills.md (skill tour),
-           skills/ (7 standalone skill folders bundled in-repo)
+           skills/ (9 standalone skill folders bundled in-repo)
 agent/     prompt.md (the dry-run prompt)
 scripts/   install.sh (VS Code), install-skills.sh (Claude skills), export.sh
 ```
@@ -41,7 +41,7 @@ Walk through these in order, confirming after each:
 2. Run `./scripts/install.sh` (settings, keybindings, extensions).
 3. Run `./scripts/install-skills.sh` (marketplace skills via `npx skills add`,
    skillfish skills via `npx skillfish add`,
-   plus copying the 7 standalone skills from `claude/skills/` into
+   plus copying the 9 standalone skills from `claude/skills/` into
    `~/.claude/skills/`). On macOS arm64 it also sets up the REA MCP server
    with Ghidra 12.1.4 + JDK 21 (~570 MB download, Xcode build, writes the
    `rea` entry into `~/.claude.json`). Skips `context7-mcp` and `screen-demo` (see the
@@ -50,7 +50,7 @@ Walk through these in order, confirming after each:
    `context7-mcp` skill + rule).
 5. Run the `claude mcp add` lines from `claude/config.md` for any **non-claude.ai**
    MCP servers (Composio + local stdio: chrome-devtools, playwright,
-   terraform, firebase, excalidraw, rea). For Composio, guide the user through
+   terraform, firebase, excalidraw, analytics-mcp, rea). For Composio, guide the user through
    `/mcp` OAuth. **Do not** add the claude.ai connectors — they ride with
    the Anthropic account.
 
