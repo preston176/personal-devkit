@@ -29,7 +29,8 @@ account on their own; respect whatever the account owner has already set up.
 Repo layout:
 - vscode/{settings.json, keybindings.json, extensions.txt}
 - claude/{config.md, skills.md}
-- scripts/{install.sh, export.sh}
+- scripts/{install.sh, install-skills.sh, ai-rules.sh, export.sh}
+- ai-rules/ (global AI instruction files, paths relative to $HOME)
 - agent/prompt.md, CLAUDE.md, README.md
 
 Steps:
@@ -39,7 +40,7 @@ Steps:
    - Linux:   $HOME/.config/Code/User
    - Windows: %APPDATA%\Code\User
 
-2. Read every file in the repo under vscode/, claude/, scripts/, agent/,
+2. Read every file in the repo under vscode/, claude/, ai-rules/, scripts/, agent/,
    plus README.md and CLAUDE.md.
 
 3. Compare against my current machine WITHOUT changing anything:

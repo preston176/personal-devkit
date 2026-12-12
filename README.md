@@ -14,6 +14,8 @@ My personal dev environment — VS Code settings, 203 extensions, Claude Code MC
 │   ├── keybindings.json     ← custom shortcuts
 │   └── extensions.txt       ← every extension I use (203 of them)
 │
+├── ai-rules/                ← global AI instructions (Claude, Codex, Gemini, Copilot, Cursor, Cline), mirrored from $HOME
+│
 ├── claude/                  ← everything Claude Code
 │   ├── config.md            ← MCP servers, skills, rules, plugins, model launchers
 │   ├── skills.md            ← what every installed skill does
@@ -25,7 +27,8 @@ My personal dev environment — VS Code settings, 203 extensions, Claude Code MC
 └── scripts/                 ← shell automation
     ├── install.sh           ← restore vscode/ onto a new machine
     ├── install-skills.sh    ← install Claude Code skills (marketplace + skillfish + standalone + REA/Ghidra)
-    └── export.sh            ← snapshot the live VS Code state back into vscode/
+    ├── ai-rules.sh          ← export|install the global AI instruction files in ai-rules/
+    └── export.sh            ← snapshot VS Code (and ai-rules/) back into the repo
 ```
 
 Each top-level folder is single-purpose, so you can grep or symlink whichever half you care about. New to Claude Code skills? Start with [`claude/skills.md`](./claude/skills.md) — it walks every one I have, grouped by purpose, with the trigger phrase that fires it.

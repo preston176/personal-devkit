@@ -1,0 +1,19 @@
+## Code reuse (MANDATORY)
+
+Duplicated code is a bug. Treat these as hard rules, not suggestions:
+
+- **Search before you write.** Before adding any function, component, hook, type, constant, query, or style, grep the codebase for something that already does it (or nearly does). If it exists, use it.
+- **Extend, don't copy.** If existing code almost fits, extend or generalize it (add a parameter, split out the shared core) and update its callers. Never copy-paste it and tweak the copy.
+- **No parallel implementations.** One source of truth per concept: one validator, one API client, one formatter, one type definition, one set of constants. Derive variants from it instead of redefining them.
+- **Rule of two.** The moment the same logic would appear in a second place, extract it into a shared helper/module and make both places call it.
+- **Fix bugs at the source.** Fix the shared code once, not each call site. Grep all callers first.
+- **Put shared code where the project already keeps it** (its existing `utils/`, `lib/`, `hooks/`, `components/ui/`, services, etc.). Follow the existing structure; don't invent a new layer.
+- **Don't over-abstract.** Reuse means removing real duplication, not building speculative frameworks, config options, or wrappers for one caller.
+- **Report it.** When you finish, say what you reused or extracted. If you find pre-existing duplication near your change, point it out (and consolidate it if it's in scope).
+
+## No regressions (MANDATORY)
+
+- Keep existing callers and behavior working. Never weaken, skip or delete a test to make it pass.
+- Every change handles edge cases: empty/null, zero/negative, boundaries, duplicates, invalid input, failures, and concurrency where relevant.
+- Verify narrowly: tests for touched files plus type check. Full suite only before commit. Show only failing output.
+- State what you did not verify.

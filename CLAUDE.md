@@ -27,10 +27,11 @@ If a user pastes it, follow it verbatim.
 
 ```
 vscode/    settings.json, keybindings.json, extensions.txt — overwritten on apply
+ai-rules/  global AI instruction files (Claude, Codex, Gemini, Copilot, Cursor, Cline), mirrored from $HOME
 claude/    config.md (MCP / skills / rules / plugins ref), skills.md (skill tour),
            skills/ (9 standalone skill folders bundled in-repo)
 agent/     prompt.md (the dry-run prompt)
-scripts/   install.sh (VS Code), install-skills.sh (Claude skills), export.sh
+scripts/   install.sh (VS Code), install-skills.sh (Claude skills), ai-rules.sh, export.sh
 ```
 
 ## When the user says "apply"
@@ -46,9 +47,11 @@ Walk through these in order, confirming after each:
    with Ghidra 12.1.4 + JDK 21 (~570 MB download, Xcode build, writes the
    `rea` entry into `~/.claude.json`). Skips `context7-mcp` and `screen-demo` (see the
    script's footer notes).
-4. Run `npx ctx7 setup` (installs Context7 MCP with API key + companion
+4. Run `./scripts/ai-rules.sh install` (global AI instruction files; backs up
+   any existing file that differs to `*.backup`).
+5. Run `npx ctx7 setup` (installs Context7 MCP with API key + companion
    `context7-mcp` skill + rule).
-5. Run the `claude mcp add` lines from `claude/config.md` for any **non-claude.ai**
+6. Run the `claude mcp add` lines from `claude/config.md` for any **non-claude.ai**
    MCP servers (Composio + local stdio: chrome-devtools, playwright,
    terraform, firebase, excalidraw, analytics-mcp, rea). For Composio, guide the user through
    `/mcp` OAuth. **Do not** add the claude.ai connectors — they ride with

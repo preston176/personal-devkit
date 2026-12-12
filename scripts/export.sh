@@ -38,3 +38,5 @@ code --list-extensions | sort > "$VSCODE_DST/extensions.txt"
 echo "✅ extensions.txt exported ($(wc -l < "$VSCODE_DST/extensions.txt" | xargs) extensions)"
 
 echo "🎉 VS Code setup exported successfully!"
+
+"$SCRIPT_DIR/ai-rules.sh" export
