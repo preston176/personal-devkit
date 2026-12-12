@@ -51,6 +51,19 @@ Note: `superpowers` is installed but currently **disabled** (`false`); `pr-revie
 
 - Do **not** add Claude attribution to git artifacts. Omit the `Co-Authored-By: Claude …` trailer from commit messages and omit the "🤖 Generated with [Claude Code]" footer from PR bodies. This applies to every repo unless a project-level `CLAUDE.md` overrides it.
 
+## Code reuse (MANDATORY)
+
+Duplicated code is a bug. Treat these as hard rules, not suggestions:
+
+- **Search before you write.** Before adding any function, component, hook, type, constant, query, or style, grep the codebase for something that already does it (or nearly does). If it exists, use it.
+- **Extend, don't copy.** If existing code almost fits, extend or generalize it (add a parameter, split out the shared core) and update its callers. Never copy-paste it and tweak the copy.
+- **No parallel implementations.** One source of truth per concept: one validator, one API client, one formatter, one type definition, one set of constants. Derive variants from it instead of redefining them.
+- **Rule of two.** The moment the same logic would appear in a second place, extract it into a shared helper/module and make both places call it.
+- **Fix bugs at the source.** Fix the shared code once, not each call site. Grep all callers first.
+- **Put shared code where the project already keeps it** (its existing `utils/`, `lib/`, `hooks/`, `components/ui/`, services, etc.). Follow the existing structure; don't invent a new layer.
+- **Don't over-abstract.** Reuse means removing real duplication, not building speculative frameworks, config options, or wrappers for one caller.
+- **Report it.** When you finish, say what you reused or extracted. If you find pre-existing duplication near your change, point it out (and consolidate it if it's in scope).
+
 ## Task tracking
 
 - Keep a `todo.todo` (or any `*.todo`) file at the repo root as a per-project scratchpad for what's done, what's pending, and open blockers. Gitignored by convention (`*.todo` and `todo.todo` in `.gitignore`). Update it as the work progresses so the next session has context without having to re-derive it. Prefer it to inline chat summaries for anything that outlives one conversation.
