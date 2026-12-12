@@ -64,6 +64,13 @@ Duplicated code is a bug. Treat these as hard rules, not suggestions:
 - **Don't over-abstract.** Reuse means removing real duplication, not building speculative frameworks, config options, or wrappers for one caller.
 - **Report it.** When you finish, say what you reused or extracted. If you find pre-existing duplication near your change, point it out (and consolidate it if it's in scope).
 
+## No regressions (MANDATORY)
+
+- Keep existing callers and behavior working. Never weaken, skip or delete a test to make it pass.
+- Every change handles edge cases: empty/null, zero/negative, boundaries, duplicates, invalid input, failures, and concurrency where relevant.
+- Verify narrowly: tests for touched files plus type check. Full suite only before commit. Show only failing output.
+- State what you did not verify.
+
 ## Task tracking
 
 - Keep a `todo.todo` (or any `*.todo`) file at the repo root as a per-project scratchpad for what's done, what's pending, and open blockers. Gitignored by convention (`*.todo` and `todo.todo` in `.gitignore`). Update it as the work progresses so the next session has context without having to re-derive it. Prefer it to inline chat summaries for anything that outlives one conversation.
