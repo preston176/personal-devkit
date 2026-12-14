@@ -82,6 +82,7 @@ The most-used family. One router skill (`clerk`) dispatches into framework-speci
 | `context7-mcp` | Routes library / framework / SDK / API questions to the Context7 MCP server for current docs instead of relying on training data. Auto-installed by `npx ctx7 setup`. Companion rule at `~/.claude/rules/context7.md` makes this mandatory for any library question. |
 | `pdf-to-markdown` | Converts whole PDFs to clean Markdown so the agent can load the full document into context. Use when grep / page-by-page would miss something. |
 | `repo-docs` | Writes or refreshes a repo's engineering docs in my house style: README as an index plus a `docs/` folder of numbered, code-verified topic docs, glossary, known issues and diagrams. `disable-model-invocation`, so it only runs as `/repo-docs [doc-name]`. My own skill, vendored in `skills/`. |
+| `devkit` | Manual only (`disable-model-invocation`; zero tokens until used). `/devkit setup`, `/devkit sync`, `/devkit undo`, `/devkit status` drive `scripts/sync.py` to set up, restore, sync or undo this whole environment (Codex: `$devkit …`). Install on a new machine with `npx skills add preston176/personal-devkit --skill devkit -g -y`. My own skill, in `skills/`. |
 | `clear-diagrams` | Draws diagrams in my house style (maroon outlines, numbered step badges on arrows, short plain labels) as PNG + SVG: overview/architecture, sequence and yes/no flowcharts. Fires whenever a diagram is needed for a doc, slide, HTML page or README; preferred over Mermaid/ASCII for human readers. Needs `python3` + Pillow. My own skill, vendored in `skills/`. |
 | `claude-api` | Build / debug / optimize Claude API + Anthropic SDK apps. Handles prompt caching, model migrations between Claude versions, replacements for retired models. Fires on `anthropic` / `@anthropic-ai/sdk` imports or when adding tool use / batching / files / citations / memory. |
 
@@ -301,7 +302,7 @@ No upstream repo:
   `keybindings-help`, `loop`, `review`, `schedule`, `security-review`,
   `simplify`, `update-config`. They ship with the CLI and update with it.
 - **No source recorded:** `resilient-web-app` (vendored in `skills/`).
-- **My own:** `clear-diagrams`, `repo-docs` (vendored in `skills/`).
+- **My own:** `devkit`, `clear-diagrams`, `repo-docs` (vendored in `skills/`).
 
 ---
 

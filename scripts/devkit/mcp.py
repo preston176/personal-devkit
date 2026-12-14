@@ -135,21 +135,26 @@ def read(path: Path, fmt: str) -> tuple[object, dict]:
 
 def write(fs: Fs, path: Path, fmt: str, doc, current: dict, changes: dict) -> None:
     if fmt == "claude":
-        _write_claude(current, changes)
+        for name, entry in changes.items():
+            set_claude(fs, name, current.get(name), entry)
     elif fmt == "codex":
         fs.write(path, _codex_text(doc, current, changes))
     else:
         fs.write(path, json.dumps({**doc, "mcpServers": {**current, **changes}}, indent=2, ensure_ascii=False) + "\n")
 
 
-def _write_claude(current: dict, changes: dict) -> None:
-    # Through the CLI, not a file edit: running Claude sessions rewrite ~/.claude.json constantly.
+def set_claude(fs: Fs, name: str, old: dict | None, new: dict | None) -> None:
+    """Change Claude's user-scope server `name` from old to new (None = absent), recording old for undo.
+
+    Through the CLI, not a file edit: running Claude sessions rewrite ~/.claude.json constantly.
+    """
     if not shutil.which("claude"):
         raise ConfigError("claude CLI not on PATH")
-    for name, entry in changes.items():
-        if name in current:
-            subprocess.run(["claude", "mcp", "remove", "-s", "user", name], capture_output=True)
-        r = subprocess.run(["claude", "mcp", "add-json", "-s", "user", name, json.dumps(entry)], capture_output=True, text=True)
+    fs.record({"claude_mcp": name, "old": old})
+    if old is not None:
+        subprocess.run(["claude", "mcp", "remove", "-s", "user", name], capture_output=True)
+    if new is not None:
+        r = subprocess.run(["claude", "mcp", "add-json", "-s", "user", name, json.dumps(new)], capture_output=True, text=True)
         if r.returncode:
             raise ConfigError(f"{name}: {(r.stderr or r.stdout).strip()}")
 

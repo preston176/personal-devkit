@@ -16,6 +16,7 @@ class Tool:
     skills: str | None = None      # own skills folder, only for tools that don't read SKILLS_HUB
     mcp: str | None = None         # MCP config file
     mcp_format: str | None = None  # key into devkit.mcp.RENDER
+    mcp_skip: frozenset = frozenset()  # servers.json names this tool already gets another way
 
 
 # Shared skills folder. Codex, Cline, Gemini CLI, Cursor and Copilot read it natively.
@@ -29,7 +30,8 @@ _CLINE_EXT = f"{_VSCODE}/globalStorage/saoudrizwan.claude-dev"
 
 TOOLS = [
     Tool("generic", ".", rules="AGENTS.md"),
-    Tool("claude", ".claude", rules=".claude/CLAUDE.md", skills=".claude/skills", mcp=".claude.json", mcp_format="claude"),
+    Tool("claude", ".claude", rules=".claude/CLAUDE.md", skills=".claude/skills", mcp=".claude.json", mcp_format="claude",
+         mcp_skip=frozenset({"Neon"})),  # the neon plugin ships its own Neon MCP server
     Tool("codex", ".codex", rules=".codex/AGENTS.md", mcp=".codex/config.toml", mcp_format="codex"),
     Tool("gemini", ".gemini", rules=".gemini/GEMINI.md", mcp=".gemini/settings.json", mcp_format="gemini"),
     Tool("copilot", ".copilot", rules=".copilot/copilot-instructions.md", mcp=".copilot/mcp-config.json", mcp_format="copilot"),

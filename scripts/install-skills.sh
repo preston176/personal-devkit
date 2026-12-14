@@ -144,7 +144,7 @@ echo "✅ Marketplace skills processed (${#MARKETPLACE_SKILLS[@]} packages)"
 # drizzle, pdf-to-markdown, flutter-development and godot record their
 # upstream in a `source:` line in their SKILL.md frontmatter (also listed in
 # claude/skills.md, "Where each skill comes from"). resilient-web-app has none.
-# clear-diagrams and repo-docs are my own (no upstream); clear-diagrams needs
+# devkit, clear-diagrams and repo-docs are my own (no upstream); clear-diagrams needs
 # python3 + Pillow to render.
 
 # Linked (not copied) by scripts/sync.py at the end of this script, so edits in

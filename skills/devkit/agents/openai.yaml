@@ -1,0 +1,6 @@
+# Codex: keep this skill out of the model's context; run it only via $devkit.
+interface:
+  display_name: "devkit"
+  short_description: "Set up, sync or undo the personal-devkit AI tool setup"
+policy:
+  allow_implicit_invocation: false

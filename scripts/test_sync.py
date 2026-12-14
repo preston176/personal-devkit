@@ -200,6 +200,13 @@ class Recovery(FullSync):
         self.assertTrue(real.is_dir() and not real.is_symlink())
         self.assertEqual((real / "SKILL.md").read_text(), "installed by npx skills")
 
+    def test_mcp_skip_keeps_server_out_of_that_tool_only(self):
+        h = self.home
+        self.tools = [dataclasses.replace(t, mcp_skip=frozenset({"Neon"})) if t.name == "cursor" else t for t in self.tools]
+        self.run_sync("mcp")
+        self.assertNotIn("Neon", json.loads((h / ".cursor/mcp.json").read_text())["mcpServers"])
+        self.assertIn("Neon", json.loads((h / ".gemini/settings.json").read_text())["mcpServers"])
+
     def test_odd_configs_are_skipped_not_crashed(self):
         h = self.home
         write(h / ".codex/config.toml", 'mcp_servers.chrome-devtools.command = "old"\n')  # dotted keys, not a table
@@ -209,6 +216,50 @@ class Recovery(FullSync):
         self.assertIn("❌ cursor", out)
         self.assertEqual((h / ".codex/config.toml").read_text(), 'mcp_servers.chrome-devtools.command = "old"\n')
         self.assertIn("✅ gemini", out)  # one bad tool doesn't stop the others
+
+
+class Undo(FullSync):
+    def snapshot(self):
+        """Every file's content and link's target under the fake $HOME, ignoring backups and empty dirs."""
+        snap = {}
+        for p in self.home.rglob("*"):
+            rel = p.relative_to(self.home)
+            if rel.parts[0] == ".devkit-backups":
+                continue
+            if p.is_symlink():
+                snap[str(rel)] = ("link", os.readlink(p))
+            elif p.is_file():
+                snap[str(rel)] = ("file", p.read_text())
+        return snap
+
+    def test_undo_restores_exact_original_state_and_undo_is_undoable(self):
+        before = self.snapshot()
+        self.run_sync()
+        synced = self.snapshot()
+        self.assertNotEqual(synced, before)
+        self.run_sync("undo")
+        self.assertEqual(self.snapshot(), before)
+        self.run_sync("undo")  # undoing the undo re-applies the sync
+        self.assertEqual(self.snapshot(), synced)
+
+    def test_undo_dry_run_changes_nothing(self):
+        self.run_sync()
+        synced = self.snapshot()
+        out = self.run_sync("undo", "--dry-run")
+        self.assertIn("↩️", out)
+        self.assertEqual(self.snapshot(), synced)
+
+    def test_undo_specific_run_and_nothing_to_undo(self):
+        with self.assertRaises(SystemExit):
+            self.run_sync("undo")
+        with self.assertRaises(SystemExit):
+            self.run_sync("undo", "--run", "nope")
+
+    def test_runs_in_the_same_second_get_separate_backup_dirs(self):
+        root = self.home / ".devkit-backups"
+        first = sync.new_run_dir(root)
+        first.mkdir(parents=True)
+        self.assertNotEqual(sync.new_run_dir(root), first)
 
 
 if __name__ == "__main__":

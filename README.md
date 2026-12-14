@@ -11,14 +11,13 @@ My personal dev environment for every AI coding tool I use (Claude Code, Codex, 
 ├── CLAUDE.md                ← symlink to AGENTS.md, for Claude Code
 │
 ├── rules/AGENTS.md          ← THE global rules file, symlinked into every AI tool
-├── skills/                  ← my own + vendored skills, symlinked into ~/.agents/skills (+ ~/.claude/skills)
+├── skills/                  ← my own + vendored skills (incl. devkit), symlinked into ~/.agents/skills (+ ~/.claude/skills)
 ├── mcp/
 │   ├── servers.json         ← every machine MCP server, written into every tool's config
 │   └── .env.example         ← secrets template; copy to mcp/.env (gitignored)
 │
 ├── vscode/                  ← settings.json, keybindings.json, extensions.txt (203)
 ├── claude/                  ← Claude-only extras: config.md (settings, plugins, launchers, REA), skills.md (skill tour)
-├── agent/prompt.md          ← the dry-run import prompt to paste into any agent
 │
 └── scripts/
     ├── sync.py              ← POLICY: link rules + skills, write MCP configs for every tool (--dry-run first)
@@ -48,13 +47,17 @@ Source of truth: [`scripts/devkit/tools.py`](./scripts/devkit/tools.py). This ta
 
 New to skills? Start with [`claude/skills.md`](./claude/skills.md): it walks every one I have, grouped by purpose, with the trigger phrase that fires it.
 
-## Option A — Import with an AI agent (dry run by default)
+## Option A — Let an agent do it (recommended)
 
-Clone the repo, then paste the block below into Claude Code, Cursor, Codex, Gemini CLI, or any agent with file + shell access. It diffs this repo against your machine and tells you **exactly what would change** — without installing a single extension, adding a single MCP server, or opening a single OAuth window.
+On a new machine, install the `devkit` skill into every AI tool you have:
 
-> Apply only after you've read the plan it produces.
+```bash
+npx skills add preston176/personal-devkit --skill devkit -g -y
+```
 
-Copy the prompt from [`agent/prompt.md`](./agent/prompt.md). [`AGENTS.md`](./AGENTS.md) (and its `CLAUDE.md` symlink) makes agents pick up the dry-run-first behavior automatically when this repo is opened.
+Then run **`/devkit setup`** in Claude Code, Cursor, Gemini CLI or Copilot (in Codex: `$devkit setup`). It finds or clones this repo, asks for the `mcp/.env` values, shows a dry run of every change, applies it after you say go, offers the skill and VS Code installers, and tells you what's left to do by hand (sign-ins, Cursor User Rules). Other commands: `/devkit sync`, `/devkit undo`, `/devkit status`, or just `/devkit` to get a menu.
+
+The skill is **manual only**: no agent runs it unless you type the command. In Claude Code, Cursor and Codex it costs zero tokens until then (`disable-model-invocation`, plus `agents/openai.yaml` for Codex). Gemini, Copilot and Cline have no manual-only switch, so they see its one-line description, and Gemini asks before activating any skill. The procedure lives in [`skills/devkit/SKILL.md`](./skills/devkit/SKILL.md).
 
 ## Option B — Just run the scripts
 
@@ -75,6 +78,7 @@ Then OAuth into composio, firecrawl and Neon in each tool (`/mcp` in Claude Code
 - **Rules or own skills:** edit them in this repo (or through any tool; they're symlinks). Every tool sees the change immediately. Commit and push.
 - **MCP server:** add it to `mcp/servers.json`, run `./scripts/sync.py mcp`. Removing one from the file does not remove it from the tools; delete it there by hand.
 - **VS Code:** `./scripts/export.sh`, then commit.
+- **Undo:** `./scripts/sync.py undo --dry-run`, then `./scripts/sync.py undo` reverses the last run exactly (every run records a `manifest.json` in its backup folder). Run it again to re-apply; `--run <folder>` picks an older run.
 
 ## Requirements
 

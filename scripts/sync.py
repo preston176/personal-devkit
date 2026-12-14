@@ -3,10 +3,12 @@
 goes to ~/.devkit-backups/<timestamp>/.
 
     python3 scripts/sync.py [all|rules|skills|mcp] [--dry-run]
+    python3 scripts/sync.py undo [--run YYYYMMDD-HHMMSS] [--dry-run]
 
   rules   rules/AGENTS.md -> each tool's rules file (symlink; Cursor gets a generated .mdc)
   skills  skills/* -> ~/.agents/skills (+ tools that don't read it); tool-installed skills -> ~/.agents/skills
   mcp     mcp/servers.json -> each tool's MCP config (adds/updates only)
+  undo    reverse the latest run (or --run) from its backup manifest; undo is itself undoable
 
 Layout: POLICY here (what should happen) | devkit/tools.py DATA (where each tool
 keeps things) | devkit/fs.py + devkit/mcp.py MECHANICS (how files are changed).
@@ -17,13 +19,13 @@ if sys.version_info < (3, 11):
     sys.exit("sync.py needs Python 3.11+ (for tomllib)")
 
 import argparse
+import json
 import os
-import time
 from pathlib import Path
 
 from devkit import mcp
 from devkit import tools as registry
-from devkit.fs import Fs
+from devkit.fs import MANIFEST, Fs, latest_run_dir, new_run_dir
 
 REPO = Path(__file__).resolve().parent.parent
 RULES = REPO / "rules" / "AGENTS.md"
@@ -82,7 +84,8 @@ def sync_mcp(fs: Fs, home: Path, tools: list, environ: dict) -> None:
         path = home / tool.mcp
         try:
             doc, current = mcp.read(path, tool.mcp_format)
-            changes, unchanged = mcp.plan(current, servers, tool.mcp_format)
+            wanted = {n: s for n, s in servers.items() if n not in tool.mcp_skip}
+            changes, unchanged = mcp.plan(current, wanted, tool.mcp_format)
             marks = ", ".join(("~ " if n in current else "+ ") + n for n in changes) or "no changes"
             print(f"{'🔍' if fs.dry else '✅'} {tool.name}: {marks} ({unchanged} unchanged)")
             if changes and not fs.dry:
@@ -91,19 +94,46 @@ def sync_mcp(fs: Fs, home: Path, tools: list, environ: dict) -> None:
             print(f"❌ {tool.name}: {e}")
 
 
+def undo(fs: Fs, home: Path, tools: list, run_dir: Path) -> None:
+    print(f"↩️  Undoing {fs.show(run_dir)}")
+    claude = next((t for t in tools if t.mcp_format == "claude"), None)
+    for entry in reversed(json.loads((run_dir / MANIFEST).read_text())):
+        if "claude_mcp" not in entry:
+            fs.restore(entry, run_dir)
+            continue
+        name = entry["claude_mcp"]
+        if not claude:
+            print(f"⚠️  claude not installed; can't restore its MCP server {name}")
+            continue
+        try:
+            _, current = mcp.read(home / claude.mcp, "claude")
+            print(f"↩️  claude MCP server {name}")
+            if not fs.dry:
+                mcp.set_claude(fs, name, current.get(name), entry["old"])
+        except mcp.ConfigError as e:
+            print(f"❌ claude: {e}")
+
+
 def main(argv=None, home: Path | None = None, tools: list | None = None, environ: dict | None = None) -> None:
     parser = argparse.ArgumentParser(description="Point every installed AI tool at this repo.")
-    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp"])
+    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp", "undo"])
+    parser.add_argument("--run", help="undo: backup folder name under ~/.devkit-backups (default: latest)")
     parser.add_argument("--dry-run", "-n", action="store_true", help="show what would change, change nothing")
     args = parser.parse_args(argv)
 
     home = home or Path.home()
     environ = os.environ if environ is None else environ
     installed = [t for t in (tools or registry.TOOLS) if (home / t.home).is_dir()]
-    fs = Fs(home, home / ".devkit-backups" / time.strftime("%Y%m%d-%H%M%S"), args.dry_run)
+    backups = home / ".devkit-backups"
+    fs = Fs(home, new_run_dir(backups), args.dry_run)
 
     if fs.dry:
         print("🔍 Dry run: nothing will be changed")
+    if args.step == "undo":
+        run_dir = backups / args.run if args.run else latest_run_dir(backups)
+        if not run_dir or not (run_dir / MANIFEST).exists():
+            sys.exit(f"Nothing to undo: no {MANIFEST} in {run_dir or backups}")
+        undo(fs, home, installed, run_dir)
     if args.step in ("all", "rules"):
         sync_rules(fs, home, installed)
     if args.step in ("all", "skills"):
