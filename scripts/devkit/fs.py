@@ -34,6 +34,17 @@ def latest_run_dir(root: Path) -> Path | None:
     return max(runs, key=_run_order) if runs else None
 
 
+def _atomic_write(target: Path, text: str) -> None:
+    """Write via a temp file + rename, so a crash leaves the old or new text, never half of it."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.")
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    if target.exists():
+        os.chmod(tmp, target.stat().st_mode & 0o777)
+    os.replace(tmp, target)
+
+
 class Fs:
     def __init__(self, home: Path, backup_dir: Path, dry: bool):
         self.home, self.backup_dir, self.dry = home, backup_dir, dry
@@ -47,12 +58,12 @@ class Fs:
         return f"~/{path.relative_to(self.home)}" if path.is_relative_to(self.home) else str(path)
 
     def record(self, entry: dict) -> None:
-        """Append one undo step to this run's manifest (written immediately, so a crash keeps it)."""
+        """Append one undo step to this run's manifest. Callers record BEFORE changing anything
+        (write-ahead), so a crash never leaves a change that undo doesn't know about."""
         if self.dry:
             return
         self.manifest.append(entry)
-        self.backup_dir.mkdir(parents=True, exist_ok=True)
-        (self.backup_dir / MANIFEST).write_text(json.dumps(self.manifest, indent=1) + "\n")
+        _atomic_write(self.backup_dir / MANIFEST, json.dumps(self.manifest, indent=1) + "\n")
 
     def _backup_path(self, path: Path) -> Path:
         """A fresh backup location for path: never overwrites (or moves into) an earlier backup."""
@@ -74,8 +85,8 @@ class Fs:
         print(f"💾 {self.show(path)} → backup")
         if not self.dry:
             dst = self._backup_path(path)
-            shutil.move(str(path), dst)
             self.record({"path": str(path.relative_to(self.home)), "backup": str(dst.relative_to(self.backup_dir))})
+            shutil.move(str(path), dst)
 
     def link(self, src: Path, dst: Path) -> None:
         """Make dst a symlink to src, stashing whatever else is there. No-op if already correct."""
@@ -95,6 +106,8 @@ class Fs:
         if path.exists() and path.read_text() == text:
             return
         print(f"📝 {self.show(path)}")
+        if path.is_symlink() and not path.exists():
+            self.stash(path)  # dangling link: replace it with a real file here, never create its target
         if self.dry:
             return
         target = path.resolve()
@@ -105,20 +118,14 @@ class Fs:
             self.record({"path": str(path.relative_to(self.home)), "backup": str(dst.relative_to(self.backup_dir)), "content": True})
         else:
             self._created(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.")
-        with os.fdopen(fd, "w") as f:
-            f.write(text)
-        if target.exists():
-            os.chmod(tmp, target.stat().st_mode & 0o777)
-        os.replace(tmp, target)
+        _atomic_write(target, text)
 
     def restore(self, entry: dict, run_dir: Path) -> None:
         """Undo one file step from run_dir's manifest; what's there now is stashed (so undo is undoable)."""
         path = self.home / entry["path"]
         src = run_dir / entry["backup"] if entry["backup"] else None
         if src and not os.path.lexists(src):
-            print(f"⚠️  backup for {self.show(path)} is gone (already restored?); skipped")
+            print(f"⚠️  backup for {self.show(path)} is gone (already restored, or that run stopped before moving it); skipped")
             return
         if entry.get("content") and path.exists():
             print(f"↩️  {self.show(path)}")

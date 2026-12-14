@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import sync
+from devkit import fs as fs_module
 from devkit import mcp
 from devkit import tools as registry
 
@@ -346,6 +347,78 @@ class CodexReviewFindings(FakeHome):
         self.assertIn("keep", codex)
         self.run_sync("undo")
         self.assertEqual(self.snapshot(), synced)
+
+
+class SecondReviewFindings(FakeHome):
+    """Regression tests for the second independent Codex review."""
+
+    def test_crash_mid_stash_keeps_file_and_undo_stays_safe(self):
+        h = self.home
+        write(h / "f.txt", "original")
+        fs = sync.Fs(h, h / ".devkit-backups/20261214-120000", dry=False)
+        real_move = fs_module.shutil.move
+        fs_module.shutil.move = lambda *a: (_ for _ in ()).throw(KeyboardInterrupt())  # crash at the move
+        self.addCleanup(setattr, fs_module.shutil, "move", real_move)
+        with self.assertRaises(KeyboardInterrupt):
+            fs.stash(h / "f.txt")
+        fs_module.shutil.move = real_move
+        self.assertEqual(len(json.loads((fs.backup_dir / sync.MANIFEST).read_text())), 1)  # recorded before moving
+        self.run_sync("undo")
+        self.assertEqual((h / "f.txt").read_text(), "original")
+
+    def test_corrupt_manifest_gives_a_message_not_a_traceback(self):
+        write(self.home / ".devkit-backups/20261214-120000" / sync.MANIFEST, "[{truncated")
+        with self.assertRaises(SystemExit) as e:
+            self.run_sync("undo")
+        self.assertIn("manifest", str(e.exception))
+
+    def test_dangling_symlink_config_is_replaced_inside_home(self):
+        h = self.home
+        outside = Path(tempfile.mkdtemp()) / "gone.json"
+        self.addCleanup(lambda: outside.unlink(missing_ok=True))
+        (h / ".cursor/mcp.json").symlink_to(outside)
+        self.run_sync("mcp")
+        self.assertFalse(outside.exists())
+        self.assertFalse((h / ".cursor/mcp.json").is_symlink())
+        self.run_sync("undo")
+        self.assertEqual(os.readlink(h / ".cursor/mcp.json"), str(outside))
+        self.assertFalse(outside.exists())
+
+    def test_mcpservers_must_be_an_object_or_null(self):
+        write(self.home / ".cursor/mcp.json", json.dumps({"mcpServers": []}))
+        write(self.home / ".gemini/settings.json", json.dumps({"mcpServers": None}))
+        out = self.run_sync("mcp")
+        self.assertIn("❌ cursor", out)
+        self.assertEqual(json.loads((self.home / ".cursor/mcp.json").read_text()), {"mcpServers": []})
+        self.assertIn("✅ gemini", out)
+
+    def test_unreadable_config_skips_that_tool(self):
+        (self.home / ".cursor/mcp.json").mkdir()
+        (self.home / ".gemini/settings.json").write_bytes(b"\xff\xfe\x00bad")
+        out = self.run_sync("mcp")
+        self.assertIn("❌ cursor", out)
+        self.assertIn("❌ gemini", out)
+        self.assertIn("✅ codex", out)
+
+    def test_unsupported_server_keys_are_skipped(self):
+        bad = self.home / "servers.json"
+        bad.write_text(json.dumps({"a": {"command": "x", "cwd": "/p"}, "b": {"url": "u", "header": {}}, "ok": {"url": "u"}}))
+        servers, skipped = mcp.load_servers(bad, self.home / "none.env", {})
+        self.assertEqual(set(servers), {"ok"})
+        self.assertEqual({n for n, _ in skipped}, {"a", "b"})
+
+    def test_failed_claude_undo_says_how_to_retry(self):
+        bin_dir = self.home / "bin"
+        write(bin_dir / "claude", "#!/bin/sh\nexit 1\n")
+        (bin_dir / "claude").chmod(0o755)
+        self.addCleanup(os.environ.__setitem__, "PATH", os.environ["PATH"])
+        os.environ["PATH"] = f"{bin_dir}:{os.environ['PATH']}"
+        run = self.home / ".devkit-backups/20261214-120000"
+        write(run / sync.MANIFEST, json.dumps([{"claude_mcp": "x", "old": {"type": "http", "url": "u"}}]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            sync.main(["undo"], home=self.home, environ={"HOME": str(self.home)})  # real registry: claude enabled
+        self.assertIn("undo --run 20261214-120000", out.getvalue())
 
 
 if __name__ == "__main__":

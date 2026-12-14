@@ -20,7 +20,7 @@ class ConfigError(Exception):
 
 
 # Keys that say how to reach a server. Every other key on an existing entry is a per-tool flag to keep.
-TRANSPORT = {"type", "command", "args", "env", "url", "httpUrl", "headers", "http_headers", "cwd"}
+TRANSPORT = {"type", "command", "args", "env", "url", "httpUrl", "headers", "http_headers"}
 
 
 # ---------- servers.json ----------
@@ -58,6 +58,8 @@ def _spec_problem(spec) -> str | None:
     """Why a servers.json entry can't be used, or None if it's well-formed."""
     if not isinstance(spec, dict):
         return "must be an object"
+    if unknown := set(spec) - {"url", "headers", "command", "args", "env"}:
+        return f"unsupported key {', '.join(sorted(unknown))} (allowed: url, headers, command, args, env)"
     if ("url" in spec) == ("command" in spec):
         return "needs exactly one of url or command"
     str_list = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
@@ -128,24 +130,33 @@ def plan(current: dict, servers: dict, fmt: str) -> tuple[dict, int]:
 
 # ---------- read / write ----------
 
+def _check_servers(path: Path, servers) -> dict:
+    """The server map must be an object of objects; otherwise the tool is left untouched."""
+    if servers is None:  # "mcpServers": null means none yet
+        return {}
+    if not isinstance(servers, dict) or not all(isinstance(e, dict) for e in servers.values()):
+        raise ConfigError(f"{path}: MCP servers must be an object of objects")
+    return servers
+
+
 def read(path: Path, fmt: str) -> tuple[object, dict]:
     """Return (whole document, {name: entry}). Missing or empty file -> empty document."""
-    text = path.read_text() if path.exists() else ""
+    try:
+        text = path.read_text() if path.exists() else ""
+    except (OSError, UnicodeDecodeError) as e:  # a folder, no permission, not text
+        raise ConfigError(f"can't read {path} ({e.__class__.__name__})")
     if fmt == "codex":
         try:
-            servers = tomllib.loads(text).get("mcp_servers", {})
+            return text, _check_servers(path, tomllib.loads(text).get("mcp_servers"))
         except tomllib.TOMLDecodeError as e:
             raise ConfigError(f"{path} is not valid TOML ({e})")
-        if not isinstance(servers, dict) or not all(isinstance(e, dict) for e in servers.values()):
-            raise ConfigError(f"{path}: mcp_servers must be tables")
-        return text, servers
     try:
         doc = json.loads(text) if text.strip() else {}
     except json.JSONDecodeError as e:
         raise ConfigError(f"{path} is not valid JSON ({e})")
-    servers = doc.get("mcpServers") or {} if isinstance(doc, dict) else None
-    if not isinstance(servers, dict) or not all(isinstance(e, dict) for e in servers.values()):
-        raise ConfigError(f"{path}: mcpServers must be an object of objects")
+    if not isinstance(doc, dict):
+        raise ConfigError(f"{path} must be a JSON object")
+    servers = _check_servers(path, doc.get("mcpServers"))
     if fmt == "claude":  # Claude treats a missing type as stdio
         servers = {n: {"type": "stdio", **e} if "command" in e and "type" not in e else e for n, e in servers.items()}
     return doc, servers

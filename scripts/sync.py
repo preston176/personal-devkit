@@ -117,13 +117,18 @@ def remove_mcp(fs: Fs, home: Path, tools: list, name: str) -> None:
 def undo(fs: Fs, home: Path, tools: list, run_dir: Path) -> None:
     print(f"↩️  Undoing {fs.show(run_dir)}")
     claude = next((t for t in tools if t.mcp_format == "claude"), None)
-    for entry in reversed(json.loads((run_dir / MANIFEST).read_text())):
+    try:
+        entries = json.loads((run_dir / MANIFEST).read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        sys.exit(f"Can't read {run_dir / MANIFEST} ({e}); restore from that folder by hand")
+    retry = f"once that's fixed, run: python3 scripts/sync.py undo --run {run_dir.name}"
+    for entry in reversed(entries):
         if "claude_mcp" not in entry:
             fs.restore(entry, run_dir)
             continue
         name = entry["claude_mcp"]
         if not claude:
-            print(f"⚠️  claude not installed; can't restore its MCP server {name}")
+            print(f"⚠️  claude not installed; can't restore its MCP server {name} ({retry})")
             continue
         try:
             _, current = mcp.read(home / claude.mcp, "claude")
@@ -131,7 +136,7 @@ def undo(fs: Fs, home: Path, tools: list, run_dir: Path) -> None:
             if not fs.dry:
                 mcp.set_claude(fs, name, current.get(name), entry["old"])
         except mcp.ConfigError as e:
-            print(f"❌ claude: {e}")
+            print(f"❌ claude: {e}; that server is unchanged ({retry})")
 
 
 def main(argv=None, home: Path | None = None, tools: list | None = None, environ: dict | None = None) -> None:
