@@ -1,0 +1,30 @@
+{
+  "analytics-mcp": {
+    "command": "pipx",
+    "args": ["run", "analytics-mcp"],
+    "env": {
+      "GOOGLE_APPLICATION_CREDENTIALS": "${GA_CREDENTIALS_PATH}",
+      "GOOGLE_PROJECT_ID": "${GA_PROJECT_ID}"
+    }
+  },
+  "chrome-devtools": { "command": "npx", "args": ["-y", "chrome-devtools-mcp"] },
+  "composio": { "url": "https://connect.composio.dev/mcp" },
+  "context7": {
+    "url": "https://mcp.context7.com/mcp",
+    "headers": { "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}" }
+  },
+  "excalidraw": { "command": "npx", "args": ["-y", "@scofieldfree/excalidraw-mcp"] },
+  "firebase": { "command": "npx", "args": ["-y", "firebase-tools", "experimental:mcp"] },
+  "firecrawl": { "url": "https://mcp.firecrawl.dev/v2/mcp-oauth" },
+  "Neon": { "url": "https://mcp.neon.tech/mcp" },
+  "paper": { "command": "${HOME}/.paper/bin/paper", "args": ["mcp"] },
+  "playwright": { "command": "npx", "args": ["-y", "@automatalabs/mcp-server-playwright"] },
+  "rea": {
+    "command": "npx",
+    "args": ["-y", "rea-agents@6.8.0", "mcp"],
+    "env": {
+      "GHIDRA_INSTALL_DIR": "${HOME}/Applications/ghidra_12.1.4_PUBLIC",
+      "JAVA_HOME": "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
+    }
+  }
+}

@@ -6,7 +6,7 @@
 
 ## Git commits and PRs
 
-- Do **not** add Codex attribution to git artifacts. Omit the `Co-Authored-By: Codex …` trailer from commit messages and omit the "🤖 Generated with [Codex]" footer from PR bodies. This applies to every repo unless a project-level `AGENTS.md` overrides it.
+- Do **not** add AI attribution to git artifacts. Omit any `Co-Authored-By:` trailer naming an AI tool (Claude, Codex, Copilot, Gemini, Cursor, etc.) from commit messages, and omit "🤖 Generated with …" footers from PR bodies. This applies to every repo unless a project-level instruction file (`AGENTS.md`, `CLAUDE.md`, etc.) overrides it.
 
 ## Code reuse (MANDATORY)
 
@@ -27,6 +27,21 @@ Duplicated code is a bug. Treat these as hard rules, not suggestions:
 - Every change handles edge cases: empty/null, zero/negative, boundaries, duplicates, invalid input, failures, and concurrency where relevant.
 - Verify narrowly: tests for touched files plus type check. Full suite only before commit. Show only failing output.
 - State what you did not verify.
+
+## Task tracking
+
+- Keep a `todo.todo` (or any `*.todo`) file at the repo root as a per-project scratchpad for what's done, what's pending, and open blockers. Gitignored by convention (`*.todo` and `todo.todo` in `.gitignore`). Update it as the work progresses so the next session has context without having to re-derive it. Prefer it to inline chat summaries for anything that outlives one conversation.
+
+## Library docs (Context7)
+
+When the Context7 MCP server is available, use it to fetch current documentation whenever the task involves a library, framework, SDK, API, CLI tool, or cloud service, even well-known ones. This covers API syntax, configuration, version migration, library-specific debugging, setup, and CLI usage. Use it even when you think you know the answer, since training data may be out of date. Prefer it over web search for library docs.
+
+Do not use it for refactoring, writing scripts from scratch, debugging business logic, code review, or general programming concepts.
+
+1. Start with `resolve-library-id` (library name + the question), unless an exact `/org/project` ID is given.
+2. Pick the best match by exact name, description relevance, snippet count, source reputation (High/Medium) and benchmark score. Retry with alternate names if results look wrong. Use version-specific IDs when a version is mentioned.
+3. Call `query-docs` with that ID and the full question, one concept per call. Split multi-concept questions into separate calls unless the question is about how they interact.
+4. Answer from the fetched docs.
 
 <!-- postman-cli:installation:start -->
 Postman CLI is installed on this device, and can be used for API Engineering work.

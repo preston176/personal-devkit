@@ -1,3 +1,8 @@
 *.backup.json
 tmp
 .DS_Store
+mcp/.env
+*.todo
+todo.todo
+.venv/
+__pycache__/
