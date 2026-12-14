@@ -40,11 +40,11 @@ Note: `superpowers` is installed but currently **disabled** (`false`); `pr-revie
 
 ## 2. Global instructions (`~/.claude/CLAUDE.md`)
 
-Source of truth: [`ai-rules/.claude/CLAUDE.md`](../ai-rules/.claude/CLAUDE.md). The same rules (code reuse, no regressions, writing style, no attribution) are mirrored for other AI tools under [`ai-rules/`](../ai-rules/). Restore with `./scripts/ai-rules.sh install`, snapshot with `./scripts/ai-rules.sh export`.
+`~/.claude/CLAUDE.md` is a symlink to [`rules/AGENTS.md`](../rules/AGENTS.md), the single rules file every AI tool reads (code reuse, no regressions, writing style, no AI attribution, task tracking, Context7). Edit it in the repo; `./scripts/sync.sh rules` creates the links. See the wiring table in the [README](../README.md#how-each-tool-is-wired).
 
 ### Global rules (`~/.claude/rules/`)
 
-- `context7.md` — installed by `npx ctx7 setup`. Forces Context7 MCP lookups for library/framework/SDK/CLI questions before answering. See `~/.claude/rules/context7.md` (also auto-installed when running `ctx7` again).
+Empty on purpose. The Context7 rule that `npx ctx7 setup` writes to `~/.claude/rules/context7.md` is now a section of `rules/AGENTS.md`; delete the file if ctx7 recreates it, or Claude gets the guidance twice.
 
 ## 3. MCP servers (global / user scope)
 
@@ -72,34 +72,24 @@ Source of truth: [`ai-rules/.claude/CLAUDE.md`](../ai-rules/.claude/CLAUDE.md). 
 | claude.ai Composio | `https://connect.composio.dev/mcp` |
 | claude.ai Intuit QuickBooks | `https://ai-inc.quickbooks.intuit.com/v1/mcp` |
 
-### Remote (HTTP)
+### Machine MCP servers (all tools)
 
-| Server | URL | Notes |
-|---|---|---|
-| context7 | `https://mcp.context7.com/mcp` | configured with API key via `npx ctx7 setup` (stored in `~/.claude.json`) |
-| composio | `https://connect.composio.dev/mcp` | OAuth via `/mcp`; exposes tool search + remote workbench / bash |
+Source of truth: [`mcp/servers.json`](../mcp/servers.json). `./scripts/sync.sh mcp` writes it into Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI and Cline, each in its own format. Secrets and personal values (`CONTEXT7_API_KEY`, `GA_CREDENTIALS_PATH`, `GA_PROJECT_ID`) live in the gitignored `mcp/.env` (see `mcp/.env.example`). To add a server, add it to `servers.json` and re-run sync; do not `claude mcp add` it by hand or the other tools will drift.
 
-### Local (stdio)
+Notes per server:
 
-| Server | Command |
-|---|---|
-| chrome-devtools | `npx -y chrome-devtools-mcp` |
-| playwright | `npx -y @automatalabs/mcp-server-playwright` |
-| terraform | `docker run -i --rm hashicorp/terraform-mcp-server` |
-| firebase | `npx -y firebase-tools experimental:mcp` |
-| excalidraw | `npx -y @scofieldfree/excalidraw-mcp` |
-| analytics-mcp | `pipx run analytics-mcp` (Google Analytics 4; needs a GCP service-account key with GA access, passed via `GOOGLE_APPLICATION_CREDENTIALS` + `GOOGLE_PROJECT_ID`) |
-| rea | `npx -y rea-agents@6.8.0 mcp` (needs Node 22.23.4+, 24.22.1+ or 26.12.1+; native decompilation needs Ghidra, see [REA + Ghidra](#rea--ghidra-macos-arm64); JADX not set up) |
+- **context7**: API key from `mcp/.env`. If you run `npx ctx7 setup`, delete the `~/.claude/rules/context7.md` it writes; the same guidance is already in `rules/AGENTS.md`.
+- **composio**, **firecrawl**, **Neon**: OAuth on first use in each tool (`/mcp` in Claude Code).
+- **analytics-mcp**: Google Analytics 4; needs a GCP service-account key with GA access.
+- **paper**: skipped automatically when the Paper app (`~/.paper/bin/paper`) is not installed.
+- **rea**: needs Node 22.23.4+, 24.22.1+ or 26.12.1+; native decompilation needs Ghidra, see [REA + Ghidra](#rea--ghidra-macos-arm64); JADX not set up.
+- **terraform** (`docker run -i --rm hashicorp/terraform-mcp-server`) was documented here before but is not installed on any tool, so it is not in `servers.json`.
 
-### Replication commands
+### claude.ai connectors (do not script)
+
+These are listed above and ride with the Anthropic account. For reference only:
 
 ```bash
-# Context7 (preferred: handles API key + installs companion skill/rule)
-npx ctx7 setup
-
-# HTTP / SSE remote servers (skip context7 if you used ctx7 above)
-claude mcp add --transport http context7 https://mcp.context7.com/mcp
-claude mcp add --transport http composio https://connect.composio.dev/mcp
 claude mcp add --transport http "claude.ai Apollo.io"      https://mcp.apollo.io/mcp
 claude mcp add --transport http "claude.ai ClickUp"        https://mcp.clickup.com/mcp
 claude mcp add --transport http "claude.ai Google Drive"   https://drivemcp.googleapis.com/mcp/v1
@@ -119,22 +109,6 @@ claude mcp add --transport http "claude.ai Atlassian"      https://mcp.atlassian
 claude mcp add --transport sse  "claude.ai Asana"          https://mcp.asana.com/sse
 claude mcp add --transport http "claude.ai Composio"       https://connect.composio.dev/mcp
 claude mcp add --transport http "claude.ai Intuit QuickBooks" https://ai-inc.quickbooks.intuit.com/v1/mcp
-
-# Local stdio servers
-claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp
-claude mcp add playwright      -- npx -y @automatalabs/mcp-server-playwright
-claude mcp add terraform       -- docker run -i --rm hashicorp/terraform-mcp-server
-claude mcp add firebase        -- npx -y firebase-tools experimental:mcp
-claude mcp add excalidraw      -- npx -y @scofieldfree/excalidraw-mcp
-claude mcp add analytics-mcp -s user \
-  -e GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/gcloud/keys/<ga4-sa>.json" \
-  -e GOOGLE_PROJECT_ID=<your-gcp-project-id> \
-  -- pipx run analytics-mcp
-# rea: let its own setup write the entry (backs up ~/.claude.json, keeps the skills.sh skill).
-# Export GHIDRA_INSTALL_DIR + JAVA_HOME first so it records them; see REA + Ghidra below.
-npx -y rea-agents@latest setup --client claude_code --skill=false
-
-# Then run /mcp inside Claude Code to OAuth into each remote connector.
 ```
 
 ### REA + Ghidra (macOS arm64)
@@ -224,7 +198,7 @@ rerun with the new `GHIDRA_INSTALL_DIR`.
 - `eas-app-stores`
 
 **General dev**
-- `clear-diagrams` _(my own, vendored in `claude/skills/`)_
+- `clear-diagrams` _(my own, vendored in `skills/`)_
 - `code-structure` _(source: `michaelshimeles/rstack`)_
 - `context7-mcp` _(installed by `npx ctx7 setup`)_
 - `create-task`
@@ -237,7 +211,7 @@ rerun with the new `GHIDRA_INSTALL_DIR`.
 - `grilling` + `grill-me` _(marketplace: `mattpocock/skills`)_
 - `modern-web-guidance` _(marketplace: `GoogleChrome/modern-web-guidance`)_
 - `pdf-to-markdown`
-- `repo-docs` _(my own, vendored in `claude/skills/`; `/repo-docs` only)_
+- `repo-docs` _(my own, vendored in `skills/`; `/repo-docs` only)_
 - `resilient-web-app`
 - `reverse-engineer-anything` _(marketplace: `morluto/rea`)_
 - `reverse-engineering` _(skillfish: `plurigrid/asi`)_
@@ -249,7 +223,7 @@ rerun with the new `GHIDRA_INSTALL_DIR`.
 
 **Design & motion**
 - `impeccable` _(own CLI: `npx impeccable install --global --providers claude`; also writes hooks into `settings.local.json`)_
-- `landing-page-design` _(standalone, vendored in `claude/skills/`; source: `elayadesign/ai-design-skills`)_
+- `landing-page-design` _(standalone, vendored in `skills/`; source: `elayadesign/ai-design-skills`)_
 - `animate` _(marketplace: `emilkowalski/skills`)_
 - `animate-expo` _(marketplace: `emilkowalski/skills`)_
 - `emil-design-eng` _(marketplace: `emilkowalski/skills`)_
@@ -287,7 +261,7 @@ A bucket of skills synced from the claude.ai account rather than installed on th
 machine. They ride with the Anthropic login, the same way the connectors in section 3
 do, so there is nothing to replicate here and nothing to bundle. Do not copy this folder.
 
-> Replicate by copying `~/.claude/skills/` to the new machine, or re-install individually via the `find-skills` / `skill-creator` workflow. The `context7-mcp` skill is auto-installed when you run `npx ctx7 setup`.
+> Replicate with `./scripts/install-skills.sh` (the manifest) plus `./scripts/sync.sh skills` (links `skills/` into every tool), or re-install individually via the `find-skills` / `skill-creator` workflow. The `context7-mcp` skill is auto-installed when you run `npx ctx7 setup`.
 >
 > **screen-demo** lives at its own repo (454 MB — Remotion + Steel deps, too large to bundle here):
 > ```bash

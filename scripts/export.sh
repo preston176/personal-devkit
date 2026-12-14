@@ -39,4 +39,5 @@ echo "✅ extensions.txt exported ($(wc -l < "$VSCODE_DST/extensions.txt" | xarg
 
 echo "🎉 VS Code setup exported successfully!"
 
-"$SCRIPT_DIR/ai-rules.sh" export
+# Rules and own skills are symlinked from this repo (scripts/sync.sh), so edits
+# made through any tool are already here; nothing to export for them.

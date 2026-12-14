@@ -81,8 +81,8 @@ The most-used family. One router skill (`clerk`) dispatches into framework-speci
 |---|---|
 | `context7-mcp` | Routes library / framework / SDK / API questions to the Context7 MCP server for current docs instead of relying on training data. Auto-installed by `npx ctx7 setup`. Companion rule at `~/.claude/rules/context7.md` makes this mandatory for any library question. |
 | `pdf-to-markdown` | Converts whole PDFs to clean Markdown so the agent can load the full document into context. Use when grep / page-by-page would miss something. |
-| `repo-docs` | Writes or refreshes a repo's engineering docs in my house style: README as an index plus a `docs/` folder of numbered, code-verified topic docs, glossary, known issues and diagrams. `disable-model-invocation`, so it only runs as `/repo-docs [doc-name]`. My own skill, vendored in `claude/skills/`. |
-| `clear-diagrams` | Draws diagrams in my house style (maroon outlines, numbered step badges on arrows, short plain labels) as PNG + SVG: overview/architecture, sequence and yes/no flowcharts. Fires whenever a diagram is needed for a doc, slide, HTML page or README; preferred over Mermaid/ASCII for human readers. Needs `python3` + Pillow. My own skill, vendored in `claude/skills/`. |
+| `repo-docs` | Writes or refreshes a repo's engineering docs in my house style: README as an index plus a `docs/` folder of numbered, code-verified topic docs, glossary, known issues and diagrams. `disable-model-invocation`, so it only runs as `/repo-docs [doc-name]`. My own skill, vendored in `skills/`. |
+| `clear-diagrams` | Draws diagrams in my house style (maroon outlines, numbered step badges on arrows, short plain labels) as PNG + SVG: overview/architecture, sequence and yes/no flowcharts. Fires whenever a diagram is needed for a doc, slide, HTML page or README; preferred over Mermaid/ASCII for human readers. Needs `python3` + Pillow. My own skill, vendored in `skills/`. |
 | `claude-api` | Build / debug / optimize Claude API + Anthropic SDK apps. Handles prompt caching, model migrations between Claude versions, replacements for retired models. Fires on `anthropic` / `@anthropic-ai/sdk` imports or when adding tool use / batching / files / citations / memory. |
 
 ---
@@ -300,8 +300,8 @@ No upstream repo:
 - **Built into Claude Code:** `claude-api`, `fewer-permission-prompts`, `init`,
   `keybindings-help`, `loop`, `review`, `schedule`, `security-review`,
   `simplify`, `update-config`. They ship with the CLI and update with it.
-- **No source recorded:** `resilient-web-app` (vendored in `claude/skills/`).
-- **My own:** `clear-diagrams`, `repo-docs` (vendored in `claude/skills/`).
+- **No source recorded:** `resilient-web-app` (vendored in `skills/`).
+- **My own:** `clear-diagrams`, `repo-docs` (vendored in `skills/`).
 
 ---
 
@@ -315,23 +315,23 @@ This repo gives you two install paths:
 
 # Or selectively, by source
 npx skills add clerk/skills@clerk-nextjs-patterns -g -y   # marketplace
-cp -R claude/skills/landing-page-design ~/.claude/skills/   # standalone (in-repo)
+./scripts/sync.sh skills                                   # own/vendored (in-repo), linked into every tool
 npx -y skillfish add plurigrid/asi reverse-engineering --global --yes   # skillfish
 ```
 
 Find new skills via the `find-skills` skill inside Claude Code, or browse
-[`skills.sh`](https://skills.sh/). Remove one with `rm -rf ~/.claude/skills/<name>`.
+[`skills.sh`](https://skills.sh/). Remove a marketplace one with `npx skills remove <name> -g`; remove an own one by deleting `skills/<name>` and its links in `~/.agents/skills` and `~/.claude/skills`.
 
 ### Why two paths?
 
 | Source | Where it lives | How it replicates |
 |---|---|---|
-| Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, tdd, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | symlink under `~/.claude/skills/` pointing into `~/.agents/skills/` | `npx skills add <owner/repo@skill> -g -y` |
-| Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | real folder under `~/.claude/skills/` | copied wholesale into `claude/skills/` in this repo. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
+| Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, tdd, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | real folder in `~/.agents/skills/` (read by Codex, Cline, Gemini, Cursor, Copilot), symlinked from `~/.claude/skills/` | `npx skills add <owner/repo@skill> -g -y` |
+| Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | `skills/` in this repo, symlinked into `~/.agents/skills/` and `~/.claude/skills/` by `scripts/sync.sh` | vendored in `skills/`. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
 | skillfish (reverse-engineering) | real folder under `~/.claude/skills/` with a `.skillfish.json` pin, also copied into `~/.codex`, `~/.gemini`, `~/.cline`, `~/.qwen`, `~/.github` | `npx -y skillfish add <owner/repo> <skill> --global --yes` (for repos that nest skills where `npx skills` can't find them) |
 | Auto-installed (context7-mcp) | real folder under `~/.claude/skills/` | comes for free with `npx ctx7 setup` |
-| Own installer (impeccable) | real folder under `~/.claude/skills/`, plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
-| Own installer (ui-ux-pro-max suite) | 7 real folders under `~/.claude/skills/` | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
+| Own installer (impeccable) | real folder under `~/.claude/skills/` (sync.sh links it into `~/.agents/skills/`), plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
+| Own installer (ui-ux-pro-max suite) | 7 real folders under `~/.claude/skills/` (sync.sh links them into `~/.agents/skills/`) | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
 | Heavy (screen-demo, 454 MB) | real folder under `~/.agents/skills/` | install on demand; too big to bundle |
 | CLI-backed (the 8 `higgsfield-*` routers) | symlink under `~/.claude/skills/`, but useless without the CLI | `npx skills add` for the skill, then `npm i -g @higgsfield/cli && higgsfield login` |
 | Plugin-bundled (superpowers, pr-review-toolkit, mcpmarket-me) | under `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/` | `/plugin install <name>` from inside Claude Code |

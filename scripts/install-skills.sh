@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 #
-# Install all Claude Code skills used in this setup.
+# Install all agent skills used in this setup (Claude Code, Codex, Cursor,
+# Gemini CLI, Copilot, Cline all read them; see scripts/sync.sh).
 #
-# Two sources:
+# Main sources (special cases in sections 3-7):
 #   1. Marketplace skills via the `npx skills` CLI (skills.sh ecosystem).
-#   2. Standalone skills copied directly from claude/skills/ into ~/.claude/skills/.
+#   2. Own/vendored skills in skills/, symlinked by scripts/sync.sh into
+#      ~/.agents/skills (read by Codex, Cline, Gemini, Cursor, Copilot) and ~/.claude/skills.
 #
 # Run after scripts/install.sh. Re-running is idempotent (npx skills add is a
-# no-op on already-installed skills; cp -R will overwrite copies in place).
+# no-op on already-installed skills; sync.sh skips links that already exist).
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-SKILLS_SRC="$REPO_ROOT/claude/skills"
-SKILLS_DST="$HOME/.claude/skills"
 
 echo "🧠 Installing Claude Code skills..."
 
@@ -124,7 +123,7 @@ done
 
 echo "✅ Marketplace skills processed (${#MARKETPLACE_SKILLS[@]} packages)"
 
-# ---------- 2. Standalone skills (copied from claude/skills/) ----------
+# ---------- 2. Own / vendored skills (skills/ in this repo) ----------
 #
 # These are plain folders vendored into this repo, not marketplace packages.
 # Upstream sources, for refreshing a copy later:
@@ -132,13 +131,13 @@ echo "✅ Marketplace skills processed (${#MARKETPLACE_SKILLS[@]} packages)"
 #   code-structure  https://github.com/michaelshimeles/rstack/tree/main/code-structure
 #     refresh with:
 #       curl -sL https://raw.githubusercontent.com/michaelshimeles/rstack/main/code-structure/SKILL.md \
-#         -o claude/skills/code-structure/SKILL.md
+#         -o skills/code-structure/SKILL.md
 #
 #   landing-page-design  https://github.com/elayadesign/ai-design-skills
 #     Ships as a plain folder, not a marketplace package, so `npx skills add`
 #     cannot fetch it. Refresh with:
 #       curl -sL https://raw.githubusercontent.com/elayadesign/ai-design-skills/HEAD/skills/landing-page-design/SKILL.md \
-#         -o claude/skills/landing-page-design/SKILL.md
+#         -o skills/landing-page-design/SKILL.md
 #     Companion skill for redesigning an existing site (not installed here):
 #       https://github.com/elayadesign/redesign-skill
 #
@@ -148,18 +147,8 @@ echo "✅ Marketplace skills processed (${#MARKETPLACE_SKILLS[@]} packages)"
 # clear-diagrams and repo-docs are my own (no upstream); clear-diagrams needs
 # python3 + Pillow to render.
 
-mkdir -p "$SKILLS_DST"
-
-if [ -d "$SKILLS_SRC" ]; then
-  echo "📂 Copying standalone skills from claude/skills/..."
-  for skill_dir in "$SKILLS_SRC"/*/; do
-    [ -d "$skill_dir" ] || continue
-    name="$(basename "$skill_dir")"
-    cp -R "$skill_dir" "$SKILLS_DST/$name"
-    echo "  → $name"
-  done
-  echo "✅ Standalone skills copied to $SKILLS_DST"
-fi
+# Linked (not copied) by scripts/sync.sh at the end of this script, so edits in
+# this repo are live in every tool.
 
 # ---------- 3. skillfish skills (repos `npx skills add` cannot index) ----------
 #
@@ -318,7 +307,7 @@ EOF
 # github.com/elementalsouls/Claude-BugHunter — 83 offensive-security hunt-*/
 # recon/report skills + 15 slash commands + the `cbh` CLI. Distributed as a
 # Claude Code plugin with its own idempotent install.sh, so it is NOT vendored
-# into claude/skills/ (too large) and NOT a `npx skills` package. We keep a
+# into skills/ (too large) and NOT a `npx skills` package. We keep a
 # checkout and run its installer. --no-shell leaves ~/.zshrc untouched (the
 # optional `hunt` scaffolder would otherwise source itself from your rc; add
 # `source ~/.claude/scripts/hunt.sh` yourself if you want it).
@@ -337,4 +326,9 @@ fi
   && bash "$BUGHUNTER_DIR/scripts/install.sh" --no-shell \
   || echo "  (skipped: installer not found)"
 
-echo "🎉 Done. Run \`ls ~/.claude/skills\` to confirm."
+# ---------- 8. Link everything into every tool ----------
+# Own skills from skills/, plus anything the Claude-only installers above put in
+# ~/.claude/skills, become visible to every agent via ~/.agents/skills.
+"$SCRIPT_DIR/sync.sh" skills
+
+echo "🎉 Done. Run \`ls ~/.agents/skills ~/.claude/skills\` to confirm."
