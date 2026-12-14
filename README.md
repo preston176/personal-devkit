@@ -24,7 +24,7 @@ My personal dev environment for every AI coding tool I use (Claude Code, Codex, 
     ├── devkit/tools.py      ← DATA: where each tool keeps rules/skills/MCP (edit this to add a tool)
     ├── devkit/fs.py         ← MECHANICS: link / stash / write, with backups and dry-run
     ├── devkit/mcp.py        ← MECHANICS: servers.json + every tool's MCP config format
-    ├── test_sync.py         ← python3 scripts/test_sync.py (full sync against a fake $HOME)
+    ├── test_sync.py         ← python3 scripts/test_sync.py (sync, undo, restore and edge cases against a fake $HOME)
     ├── install-skills.sh    ← the skill manifest: marketplace, skillfish, own installers, REA/Ghidra
     ├── install.sh           ← restore vscode/ onto a new machine
     └── export.sh            ← snapshot VS Code back into the repo
@@ -76,7 +76,7 @@ Then OAuth into composio, firecrawl and Neon in each tool (`/mcp` in Claude Code
 ## Making changes
 
 - **Rules or own skills:** edit them in this repo (or through any tool; they're symlinks). Every tool sees the change immediately. Commit and push.
-- **MCP server:** add it to `mcp/servers.json`, run `./scripts/sync.py mcp`. Removing one from the file does not remove it from the tools; delete it there by hand.
+- **MCP server:** add it to `mcp/servers.json`, run `./scripts/sync.py mcp`. To remove one, delete it from `servers.json`, then `./scripts/sync.py remove-mcp <name>` takes it out of every tool (backed up and undoable).
 - **VS Code:** `./scripts/export.sh`, then commit.
 - **Undo:** `./scripts/sync.py undo --dry-run`, then `./scripts/sync.py undo` reverses the last run exactly (every run records a `manifest.json` in its backup folder). Run it again to re-apply; `--run <folder>` picks an older run.
 

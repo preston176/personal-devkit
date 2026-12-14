@@ -23,9 +23,15 @@ def new_run_dir(root: Path) -> Path:
     return dst
 
 
+def _run_order(p: Path) -> tuple:
+    """20261214-120000-10 sorts after -9: by timestamp, then numeric suffix."""
+    date, time_, *suffix = p.name.split("-") + [""]  # "+ ['']" keeps unpacking safe for odd names
+    return (date, time_, int(suffix[0]) if suffix[0].isdigit() else 1)
+
+
 def latest_run_dir(root: Path) -> Path | None:
-    runs = sorted(p for p in root.glob("*/") if (p / MANIFEST).exists()) if root.is_dir() else []
-    return runs[-1] if runs else None
+    runs = [p for p in root.glob("*/") if (p / MANIFEST).exists()] if root.is_dir() else []
+    return max(runs, key=_run_order) if runs else None
 
 
 class Fs:
@@ -95,7 +101,8 @@ class Fs:
         if target.exists():
             dst = self._backup_path(path)
             shutil.copy2(target, dst)
-            self.record({"path": str(path.relative_to(self.home)), "backup": str(dst.relative_to(self.backup_dir))})
+            # content=True: undo puts the old text back in place (through a symlink), not a file swap
+            self.record({"path": str(path.relative_to(self.home)), "backup": str(dst.relative_to(self.backup_dir)), "content": True})
         else:
             self._created(path)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -112,6 +119,10 @@ class Fs:
         src = run_dir / entry["backup"] if entry["backup"] else None
         if src and not os.path.lexists(src):
             print(f"⚠️  backup for {self.show(path)} is gone (already restored?); skipped")
+            return
+        if entry.get("content") and path.exists():
+            print(f"↩️  {self.show(path)}")
+            self.write(path, src.read_text())  # in place: a symlinked config stays a symlink
             return
         if os.path.lexists(path):
             self.stash(path)

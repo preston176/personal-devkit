@@ -76,7 +76,9 @@ def write(path: Path, text: str):
     path.write_text(text)
 
 
-class FullSync(unittest.TestCase):
+class FakeHome(unittest.TestCase):
+    """A fake $HOME: stale copies, old configs, installed-tool folders. Never touches real tools or secrets."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = h = Path(self.tmp.name).resolve()
@@ -103,6 +105,24 @@ class FullSync(unittest.TestCase):
             sync.main(list(argv), home=self.home, tools=self.tools, environ={"HOME": str(self.home)})
         return out.getvalue()
 
+    def backups(self, name):
+        return sorted((self.home / ".devkit-backups").rglob(name))
+
+    def snapshot(self):
+        """Every file's content and link's target under the fake $HOME, ignoring backups and empty dirs."""
+        snap = {}
+        for p in self.home.rglob("*"):
+            rel = p.relative_to(self.home)
+            if rel.parts[0] == ".devkit-backups":
+                continue
+            if p.is_symlink():
+                snap[str(rel)] = ("link", os.readlink(p))
+            elif p.is_file():
+                snap[str(rel)] = ("file", p.read_text())
+        return snap
+
+
+class FullSync(FakeHome):
     def test_dry_run_changes_nothing(self):
         before = sorted(str(p) for p in self.home.rglob("*"))
         self.run_sync("--dry-run")
@@ -138,11 +158,8 @@ class FullSync(unittest.TestCase):
         self.assertFalse(any(m in again for m in ("🔗", "💾", "📝", "+ ", "~ ")), again)
 
 
-class Recovery(FullSync):
-    """Restore, re-run and odd-machine cases. Reuses FullSync's fake $HOME."""
-
-    def backups(self, name):
-        return sorted((self.home / ".devkit-backups").rglob(name))
+class Recovery(FakeHome):
+    """Restore, re-run and odd-machine cases."""
 
     def test_same_second_backups_never_overwrite_or_nest(self):
         h = self.home
@@ -218,20 +235,7 @@ class Recovery(FullSync):
         self.assertIn("✅ gemini", out)  # one bad tool doesn't stop the others
 
 
-class Undo(FullSync):
-    def snapshot(self):
-        """Every file's content and link's target under the fake $HOME, ignoring backups and empty dirs."""
-        snap = {}
-        for p in self.home.rglob("*"):
-            rel = p.relative_to(self.home)
-            if rel.parts[0] == ".devkit-backups":
-                continue
-            if p.is_symlink():
-                snap[str(rel)] = ("link", os.readlink(p))
-            elif p.is_file():
-                snap[str(rel)] = ("file", p.read_text())
-        return snap
-
+class Undo(FakeHome):
     def test_undo_restores_exact_original_state_and_undo_is_undoable(self):
         before = self.snapshot()
         self.run_sync()
@@ -260,6 +264,88 @@ class Undo(FullSync):
         first = sync.new_run_dir(root)
         first.mkdir(parents=True)
         self.assertNotEqual(sync.new_run_dir(root), first)
+
+
+class CodexReviewFindings(FakeHome):
+    """Regression tests for the issues an independent Codex review found."""
+
+    def test_latest_run_sorts_numerically(self):
+        root = self.home / ".devkit-backups"
+        for name in ("20261214-120000", "20261214-120000-9", "20261214-120000-10"):
+            write(root / name / sync.MANIFEST, "[]")
+        self.assertEqual(sync.latest_run_dir(root).name, "20261214-120000-10")
+
+    def test_undo_keeps_a_symlinked_config_a_symlink(self):
+        h = self.home
+        real = h / "dotfiles/cursor-mcp.json"
+        write(real, json.dumps({"mcpServers": {}}))
+        (h / ".cursor/mcp.json").symlink_to(real)
+        self.run_sync("mcp")
+        self.assertIn("chrome-devtools", json.loads(real.read_text())["mcpServers"])
+        self.run_sync("undo")
+        self.assertEqual(os.readlink(h / ".cursor/mcp.json"), str(real))
+        self.assertEqual(json.loads(real.read_text()), {"mcpServers": {}})
+
+    def test_codex_quoted_dotted_server_name_is_updated_in_place(self):
+        text = '[mcp_servers."foo.bar"]\ncommand = "old"\n\n[mcp_servers."foo.bar".env]\nA = "1"\n'
+        out = tomllib.loads(mcp.strip_tables(text, {"foo.bar"}))
+        self.assertEqual(out.get("mcp_servers", {}), {})
+
+    def test_malformed_server_entry_skips_that_tool(self):
+        write(self.home / ".cursor/mcp.json", json.dumps({"mcpServers": {"chrome-devtools": "bad"}}))
+        out = self.run_sync("mcp")
+        self.assertIn("❌ cursor", out)
+        self.assertIn("✅ gemini", out)
+
+    def test_non_object_server_spec_is_skipped(self):
+        bad = self.home / "servers.json"
+        bad.write_text(json.dumps({"a": [], "b": "url", "c": {"command": "x", "args": "notalist"}, "ok": {"url": "u"}}))
+        servers, skipped = mcp.load_servers(bad, self.home / "none.env", {})
+        self.assertEqual(set(servers), {"ok"})
+        self.assertEqual({n for n, _ in skipped}, {"a", "b", "c"})
+
+    def fake_claude(self, fail_on):
+        """Put a fake `claude` CLI first on PATH that logs calls and fails on one subcommand."""
+        bin_dir = self.home / "bin"
+        log = self.home / "claude.log"
+        write(bin_dir / "claude", f'#!/bin/sh\necho "$@" >> "{log}"\n[ "$2" = "{fail_on}" ] && exit 1\nexit 0\n')
+        (bin_dir / "claude").chmod(0o755)
+        self.addCleanup(os.environ.__setitem__, "PATH", os.environ["PATH"])
+        os.environ["PATH"] = f"{bin_dir}:{os.environ['PATH']}"
+        return log
+
+    def test_claude_failed_remove_does_not_add(self):
+        log = self.fake_claude(fail_on="remove")
+        fs = sync.Fs(self.home, self.home / "b", dry=False)
+        with self.assertRaises(mcp.ConfigError):
+            mcp.set_claude(fs, "x", {"type": "http", "url": "old"}, {"type": "http", "url": "new"})
+        self.assertNotIn("add-json", log.read_text())
+
+    def test_claude_failed_add_rolls_back_to_old(self):
+        log = self.fake_claude(fail_on="add-json")
+        fs = sync.Fs(self.home, self.home / "b", dry=False)
+        with self.assertRaises(mcp.ConfigError):
+            mcp.set_claude(fs, "x", {"type": "http", "url": "old"}, {"type": "http", "url": "new"})
+        calls = log.read_text().splitlines()
+        self.assertEqual(calls[0].split()[:2], ["mcp", "remove"])
+        self.assertIn('"old"', calls[-1])  # last call re-added the old entry
+
+    def test_remove_mcp_is_backed_up_and_undoable(self):
+        h = self.home
+        self.run_sync("mcp")
+        with self.assertRaises(SystemExit):  # still in servers.json: sync would just re-add it
+            self.run_sync("remove-mcp", "chrome-devtools")
+        real_servers, sync.SERVERS = sync.SERVERS, h / "servers.json"
+        self.addCleanup(setattr, sync, "SERVERS", real_servers)
+        sync.SERVERS.write_text(json.dumps({k: v for k, v in json.loads(real_servers.read_text()).items() if k != "chrome-devtools"}))
+        synced = self.snapshot()
+        self.run_sync("remove-mcp", "chrome-devtools")
+        self.assertNotIn("chrome-devtools", json.loads((h / ".cursor/mcp.json").read_text())["mcpServers"])
+        codex = tomllib.loads((h / ".codex/config.toml").read_text())["mcp_servers"]
+        self.assertNotIn("chrome-devtools", codex)
+        self.assertIn("keep", codex)
+        self.run_sync("undo")
+        self.assertEqual(self.snapshot(), synced)
 
 
 if __name__ == "__main__":

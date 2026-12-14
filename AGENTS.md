@@ -15,7 +15,7 @@ touch claude.ai connectors, no sign-ins on the user's behalf.
 rules/AGENTS.md   the one global rules file, symlinked into every AI tool
 skills/           own + vendored skills (incl. devkit), linked into ~/.agents/skills and ~/.claude/skills
 mcp/              servers.json (every machine MCP server), .env.example (secrets template; real values in gitignored .env)
-scripts/          sync.py        POLICY: what sync and undo do
+scripts/          sync.py        POLICY: what sync, undo and remove-mcp do
                   devkit/tools.py DATA: where each tool keeps rules, skills, MCP config (edit to add a tool)
                   devkit/fs.py    MECHANICS: the only code that changes files (backups, manifest, dry-run)
                   devkit/mcp.py   MECHANICS: servers.json and every tool's MCP config format

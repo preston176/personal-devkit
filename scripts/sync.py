@@ -4,11 +4,13 @@ goes to ~/.devkit-backups/<timestamp>/.
 
     python3 scripts/sync.py [all|rules|skills|mcp] [--dry-run]
     python3 scripts/sync.py undo [--run YYYYMMDD-HHMMSS] [--dry-run]
+    python3 scripts/sync.py remove-mcp NAME [--dry-run]
 
   rules   rules/AGENTS.md -> each tool's rules file (symlink; Cursor gets a generated .mdc)
   skills  skills/* -> ~/.agents/skills (+ tools that don't read it); tool-installed skills -> ~/.agents/skills
   mcp     mcp/servers.json -> each tool's MCP config (adds/updates only)
   undo    reverse the latest run (or --run) from its backup manifest; undo is itself undoable
+  remove-mcp  remove a server from every tool (delete it from servers.json first); undoable
 
 Layout: POLICY here (what should happen) | devkit/tools.py DATA (where each tool
 keeps things) | devkit/fs.py + devkit/mcp.py MECHANICS (how files are changed).
@@ -73,25 +75,43 @@ def sync_skills(fs: Fs, home: Path, tools: list) -> None:
                 fs.link(d, hub / d.name)
 
 
-def sync_mcp(fs: Fs, home: Path, tools: list, environ: dict) -> None:
-    print("🔌 MCP servers")
-    servers, skipped = mcp.load_servers(SERVERS, ENV_FILE, environ)
-    for name, reason in skipped:
-        print(f"⚠️  skip {name}: {reason}")
+def for_each_mcp_config(fs: Fs, home: Path, tools: list, decide) -> None:
+    """Read each tool's MCP config, apply decide(tool, current) -> (changes, note), report, write.
+    A config that can't be read or safely written skips that tool only."""
     for tool in tools:
         if not tool.mcp:
             continue
         path = home / tool.mcp
         try:
             doc, current = mcp.read(path, tool.mcp_format)
-            wanted = {n: s for n, s in servers.items() if n not in tool.mcp_skip}
-            changes, unchanged = mcp.plan(current, wanted, tool.mcp_format)
-            marks = ", ".join(("~ " if n in current else "+ ") + n for n in changes) or "no changes"
-            print(f"{'🔍' if fs.dry else '✅'} {tool.name}: {marks} ({unchanged} unchanged)")
+            changes, note = decide(tool, current)
+            marks = ", ".join(("- " if e is None else "~ " if n in current else "+ ") + n for n, e in changes.items())
+            print(f"{'🔍' if fs.dry else '✅'} {tool.name}: {marks or 'no changes'}{note}")
             if changes and not fs.dry:
                 mcp.write(fs, path, tool.mcp_format, doc, current, changes)
         except mcp.ConfigError as e:
             print(f"❌ {tool.name}: {e}")
+
+
+def sync_mcp(fs: Fs, home: Path, tools: list, environ: dict) -> None:
+    print("🔌 MCP servers")
+    servers, skipped = mcp.load_servers(SERVERS, ENV_FILE, environ)
+    for name, reason in skipped:
+        print(f"⚠️  skip {name}: {reason}")
+
+    def decide(tool, current):
+        wanted = {n: s for n, s in servers.items() if n not in tool.mcp_skip}
+        changes, unchanged = mcp.plan(current, wanted, tool.mcp_format)
+        return changes, f" ({unchanged} unchanged)"
+
+    for_each_mcp_config(fs, home, tools, decide)
+
+
+def remove_mcp(fs: Fs, home: Path, tools: list, name: str) -> None:
+    if name in json.loads(SERVERS.read_text()):
+        sys.exit(f"{name} is still in mcp/servers.json; delete it there first, or the next sync adds it back")
+    print(f"🔌 Removing MCP server {name}")
+    for_each_mcp_config(fs, home, tools, lambda tool, current: ({name: None} if name in current else {}, ""))
 
 
 def undo(fs: Fs, home: Path, tools: list, run_dir: Path) -> None:
@@ -116,7 +136,8 @@ def undo(fs: Fs, home: Path, tools: list, run_dir: Path) -> None:
 
 def main(argv=None, home: Path | None = None, tools: list | None = None, environ: dict | None = None) -> None:
     parser = argparse.ArgumentParser(description="Point every installed AI tool at this repo.")
-    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp", "undo"])
+    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp", "undo", "remove-mcp"])
+    parser.add_argument("name", nargs="?", help="remove-mcp: the server to remove")
     parser.add_argument("--run", help="undo: backup folder name under ~/.devkit-backups (default: latest)")
     parser.add_argument("--dry-run", "-n", action="store_true", help="show what would change, change nothing")
     args = parser.parse_args(argv)
@@ -134,6 +155,10 @@ def main(argv=None, home: Path | None = None, tools: list | None = None, environ
         if not run_dir or not (run_dir / MANIFEST).exists():
             sys.exit(f"Nothing to undo: no {MANIFEST} in {run_dir or backups}")
         undo(fs, home, installed, run_dir)
+    if args.step == "remove-mcp":
+        if not args.name:
+            parser.error("remove-mcp needs a server name")
+        remove_mcp(fs, home, installed, args.name)
     if args.step in ("all", "rules"):
         sync_rules(fs, home, installed)
     if args.step in ("all", "skills"):

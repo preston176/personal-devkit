@@ -51,7 +51,8 @@ new tools and MCP changes need a sync.
 or `{"url","headers"}`; secrets as `${NAME}` with the value in `mcp/.env` and an
 empty `NAME=` in `mcp/.env.example`), then `sync.py mcp`. Never `claude mcp add`
 by hand. Keep one out of a tool: `mcp_skip` in `REPO/scripts/devkit/tools.py`.
-Removing one: delete it from `servers.json` and from each tool by hand.
+Removing one: delete it from `servers.json`, then `sync.py remove-mcp NAME --dry-run`
+and `sync.py remove-mcp NAME` (every tool, backed up, undoable).
 
 ## undo
 `sync.py undo --dry-run`, then `sync.py undo`. Reverses the latest run; again

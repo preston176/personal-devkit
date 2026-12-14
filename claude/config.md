@@ -74,7 +74,7 @@ Empty on purpose. The Context7 rule that `npx ctx7 setup` writes to `~/.claude/r
 
 ### Machine MCP servers (all tools)
 
-Source of truth: [`mcp/servers.json`](../mcp/servers.json). `./scripts/sync.py mcp` writes it into Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI and Cline, each in its own format. Secrets and personal values (`CONTEXT7_API_KEY`, `GA_CREDENTIALS_PATH`, `GA_PROJECT_ID`) live in the gitignored `mcp/.env` (see `mcp/.env.example`). To add a server, add it to `servers.json` and re-run sync; do not `claude mcp add` it by hand or the other tools will drift.
+Source of truth: [`mcp/servers.json`](../mcp/servers.json). `./scripts/sync.py mcp` writes it into Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI and Cline, each in its own format. Secrets and personal values (`CONTEXT7_API_KEY`, `GA_CREDENTIALS_PATH`, `GA_PROJECT_ID`) live in the gitignored `mcp/.env` (see `mcp/.env.example`). To add a server, add it to `servers.json` and re-run sync; do not `claude mcp add` it by hand or the other tools will drift. To remove a server, delete it from `servers.json`, then run `./scripts/sync.py remove-mcp <name>` (removes it from every tool, backed up and undoable with `./scripts/sync.py undo`).
 
 Notes per server:
 

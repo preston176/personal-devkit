@@ -54,16 +54,31 @@ def expand(value, env: dict, missing: set):
     return value
 
 
+def _spec_problem(spec) -> str | None:
+    """Why a servers.json entry can't be used, or None if it's well-formed."""
+    if not isinstance(spec, dict):
+        return "must be an object"
+    if ("url" in spec) == ("command" in spec):
+        return "needs exactly one of url or command"
+    str_list = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
+    str_map = lambda v: isinstance(v, dict) and all(isinstance(x, str) for x in v.values())
+    checks = {"url": lambda v: isinstance(v, str), "command": lambda v: isinstance(v, str),
+              "args": str_list, "env": str_map, "headers": str_map}
+    bad = [k for k, ok in checks.items() if k in spec and not ok(spec[k])]
+    return f"wrong type for {', '.join(bad)}" if bad else None
+
+
 def load_servers(servers_file: Path, env_file: Path, environ: dict) -> tuple[dict, list]:
     """Return ({name: spec}, [(name, reason)]) with ${VAR}s expanded; unusable servers are skipped, not guessed."""
     env, servers, skipped = load_env(env_file, environ), {}, []
     for name, spec in json.loads(servers_file.read_text()).items():
         missing = set()
-        spec = expand(spec, env, missing)
-        if missing:
+        problem = _spec_problem(spec)
+        spec = expand(spec, env, missing) if not problem else spec
+        if problem:
+            skipped.append((name, problem))
+        elif missing:
             skipped.append((name, f"set {', '.join(sorted(missing))} in mcp/.env"))
-        elif ("url" in spec) == ("command" in spec):
-            skipped.append((name, "needs exactly one of url or command"))
         elif "command" in spec and os.path.isabs(spec["command"]) and not os.path.exists(spec["command"]):
             skipped.append((name, f"{spec['command']} not installed"))
         else:
@@ -118,29 +133,37 @@ def read(path: Path, fmt: str) -> tuple[object, dict]:
     text = path.read_text() if path.exists() else ""
     if fmt == "codex":
         try:
-            return text, tomllib.loads(text).get("mcp_servers", {})
+            servers = tomllib.loads(text).get("mcp_servers", {})
         except tomllib.TOMLDecodeError as e:
             raise ConfigError(f"{path} is not valid TOML ({e})")
+        if not isinstance(servers, dict) or not all(isinstance(e, dict) for e in servers.values()):
+            raise ConfigError(f"{path}: mcp_servers must be tables")
+        return text, servers
     try:
         doc = json.loads(text) if text.strip() else {}
     except json.JSONDecodeError as e:
         raise ConfigError(f"{path} is not valid JSON ({e})")
     servers = doc.get("mcpServers") or {} if isinstance(doc, dict) else None
-    if not isinstance(servers, dict):
-        raise ConfigError(f"{path} is not an object with an mcpServers object")
+    if not isinstance(servers, dict) or not all(isinstance(e, dict) for e in servers.values()):
+        raise ConfigError(f"{path}: mcpServers must be an object of objects")
     if fmt == "claude":  # Claude treats a missing type as stdio
         servers = {n: {"type": "stdio", **e} if "command" in e and "type" not in e else e for n, e in servers.items()}
     return doc, servers
 
 
 def write(fs: Fs, path: Path, fmt: str, doc, current: dict, changes: dict) -> None:
+    """Apply {name: entry} to one tool's config; an entry of None removes that server."""
     if fmt == "claude":
         for name, entry in changes.items():
             set_claude(fs, name, current.get(name), entry)
     elif fmt == "codex":
         fs.write(path, _codex_text(doc, current, changes))
     else:
-        fs.write(path, json.dumps({**doc, "mcpServers": {**current, **changes}}, indent=2, ensure_ascii=False) + "\n")
+        fs.write(path, json.dumps({**doc, "mcpServers": _apply(current, changes)}, indent=2, ensure_ascii=False) + "\n")
+
+
+def _apply(current: dict, changes: dict) -> dict:
+    return {n: e for n, e in {**current, **changes}.items() if e is not None}
 
 
 def set_claude(fs: Fs, name: str, old: dict | None, new: dict | None) -> None:
@@ -150,13 +173,17 @@ def set_claude(fs: Fs, name: str, old: dict | None, new: dict | None) -> None:
     """
     if not shutil.which("claude"):
         raise ConfigError("claude CLI not on PATH")
+    def claude(*args):
+        r = subprocess.run(["claude", "mcp", *args], capture_output=True, text=True)
+        return ((r.stderr or r.stdout).strip() or f"exit code {r.returncode}") if r.returncode else None
+
     fs.record({"claude_mcp": name, "old": old})
-    if old is not None:
-        subprocess.run(["claude", "mcp", "remove", "-s", "user", name], capture_output=True)
-    if new is not None:
-        r = subprocess.run(["claude", "mcp", "add-json", "-s", "user", name, json.dumps(new)], capture_output=True, text=True)
-        if r.returncode:
-            raise ConfigError(f"{name}: {(r.stderr or r.stdout).strip()}")
+    if old is not None and (err := claude("remove", "-s", "user", name)):
+        raise ConfigError(f"{name}: remove failed, left as it was ({err})")
+    if new is not None and (err := claude("add-json", "-s", "user", name, json.dumps(new))):
+        if old is not None:
+            claude("add-json", "-s", "user", name, json.dumps(old))  # put the old one back
+        raise ConfigError(f"{name}: {err}")
 
 
 def _toml_key(key: str) -> str:
@@ -178,7 +205,7 @@ def strip_tables(text: str, names: set) -> str:
     for line in text.splitlines():
         m = re.match(r"^\s*\[([^\[\]]+)\]\s*(#.*)?$", line)
         if m:
-            parts = [p.strip().strip('"') for p in m[1].split(".")]
+            parts = [a or b or c for a, b, c in re.findall(r'"((?:[^"\\]|\\.)*)"|\'([^\']*)\'|([A-Za-z0-9_-]+)', m[1])]
             skip = len(parts) >= 2 and parts[0] == "mcp_servers" and parts[1] in names
         if not skip:
             out.append(line)
@@ -188,11 +215,12 @@ def strip_tables(text: str, names: set) -> str:
 def _codex_text(text: str, current: dict, changes: dict) -> str:
     new = strip_tables(text, set(changes))
     for name, entry in changes.items():
-        new += "\n" + "\n".join(toml_table(f"mcp_servers.{_toml_key(name)}", entry)) + "\n"
+        if entry is not None:
+            new += "\n" + "\n".join(toml_table(f"mcp_servers.{_toml_key(name)}", entry)) + "\n"
     try:  # e.g. servers written as dotted keys instead of [mcp_servers.x] tables can't be edited safely
         parsed = tomllib.loads(new).get("mcp_servers", {})
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(f"can't safely edit this config.toml ({e}); left untouched")
-    if parsed != {**current, **changes}:  # never write TOML that doesn't round-trip to exactly what we meant
+    if parsed != _apply(current, changes):  # never write TOML that doesn't round-trip to exactly what we meant
         raise ConfigError("generated TOML did not round-trip; left untouched")
     return new
