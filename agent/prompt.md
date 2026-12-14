@@ -31,7 +31,7 @@ Repo layout:
 - rules/AGENTS.md (global rules for every AI tool)
 - skills/ (own + vendored skills), mcp/servers.json (+ .env.example)
 - claude/{config.md, skills.md} (Claude-only extras)
-- scripts/{sync.sh, mcp_sync.py, install.sh, install-skills.sh, export.sh}
+- scripts/{sync.py, devkit/, install.sh, install-skills.sh, export.sh}
 - agent/prompt.md, AGENTS.md (CLAUDE.md is a symlink to it), README.md
 
 Steps:
@@ -50,7 +50,7 @@ Steps:
    - Run `code --list-extensions` and compute: how many in vscode/extensions.txt
      are already installed, how many would be newly installed, and any I have
      that aren't in the repo (those would NOT be removed).
-   - Run `./scripts/sync.sh --dry-run` (read-only by design) and include its
+   - Run `./scripts/sync.py --dry-run` (read-only by design) and include its
      output: which rule files would become symlinks to rules/AGENTS.md, which
      skills would be linked into ~/.agents/skills and ~/.claude/skills, and
      which MCP servers each installed tool (Claude, Codex, Cursor, Gemini,
@@ -67,14 +67,14 @@ Steps:
    d. vscode/keybindings.json diff summary
    e. Extensions delta: { to_install: N, already_present: M, extra_on_my_machine: K }
       — list the names under each bucket, do not install
-   f. sync.sh --dry-run output, grouped as rules / skills / MCP per tool,
+   f. sync.py --dry-run output, grouped as rules / skills / MCP per tool,
       with a short note that claude.ai connectors are intentionally excluded
       because they ride with the Anthropic account.
    g. Skills delta: marketplace skills from scripts/install-skills.sh that are
       missing from ~/.agents/skills or ~/.claude/skills
    h. Rules / plugin marketplaces delta
    i. Apply plan: the ordered command list I would run if I approved, including
-      `./scripts/install.sh`, creating mcp/.env, `./scripts/sync.sh`, and
+      `./scripts/install.sh`, creating mcp/.env, `./scripts/sync.py`, and
       `./scripts/install-skills.sh`. Mark which servers need OAuth (composio,
       firecrawl, Neon). Do NOT include any step that
       touches claude.ai connectors.
@@ -83,7 +83,7 @@ Steps:
 
 Hard rules:
 - Never run `./scripts/install.sh`, `./scripts/install-skills.sh`,
-  `./scripts/sync.sh` without `--dry-run`, `code --install-extension`,
+  `./scripts/sync.py` without `--dry-run`, `code --install-extension`,
   `claude mcp add`, `npx ctx7 setup`, or `/mcp` during this dry run.
 - Never overwrite, delete, or rename any file under
   `~/Library/Application Support/Code/User/`,
@@ -107,7 +107,7 @@ Once you've reviewed the plan and want to apply:
 ```bash
 ./scripts/install.sh               # settings, keybindings, extensions
 cp mcp/.env.example mcp/.env       # then fill in the values
-./scripts/sync.sh                  # rules + skills + MCP into every AI tool
+./scripts/sync.py                  # rules + skills + MCP into every AI tool
 ./scripts/install-skills.sh        # marketplace skills, own installers, REA/Ghidra
 # then OAuth into composio, firecrawl and Neon in each tool (/mcp in Claude Code)
 ```

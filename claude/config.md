@@ -40,7 +40,7 @@ Note: `superpowers` is installed but currently **disabled** (`false`); `pr-revie
 
 ## 2. Global instructions (`~/.claude/CLAUDE.md`)
 
-`~/.claude/CLAUDE.md` is a symlink to [`rules/AGENTS.md`](../rules/AGENTS.md), the single rules file every AI tool reads (code reuse, no regressions, writing style, no AI attribution, task tracking, Context7). Edit it in the repo; `./scripts/sync.sh rules` creates the links. See the wiring table in the [README](../README.md#how-each-tool-is-wired).
+`~/.claude/CLAUDE.md` is a symlink to [`rules/AGENTS.md`](../rules/AGENTS.md), the single rules file every AI tool reads (code reuse, no regressions, writing style, no AI attribution, task tracking, Context7). Edit it in the repo; `./scripts/sync.py rules` creates the links. See the wiring table in the [README](../README.md#how-each-tool-is-wired).
 
 ### Global rules (`~/.claude/rules/`)
 
@@ -74,7 +74,7 @@ Empty on purpose. The Context7 rule that `npx ctx7 setup` writes to `~/.claude/r
 
 ### Machine MCP servers (all tools)
 
-Source of truth: [`mcp/servers.json`](../mcp/servers.json). `./scripts/sync.sh mcp` writes it into Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI and Cline, each in its own format. Secrets and personal values (`CONTEXT7_API_KEY`, `GA_CREDENTIALS_PATH`, `GA_PROJECT_ID`) live in the gitignored `mcp/.env` (see `mcp/.env.example`). To add a server, add it to `servers.json` and re-run sync; do not `claude mcp add` it by hand or the other tools will drift.
+Source of truth: [`mcp/servers.json`](../mcp/servers.json). `./scripts/sync.py mcp` writes it into Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI and Cline, each in its own format. Secrets and personal values (`CONTEXT7_API_KEY`, `GA_CREDENTIALS_PATH`, `GA_PROJECT_ID`) live in the gitignored `mcp/.env` (see `mcp/.env.example`). To add a server, add it to `servers.json` and re-run sync; do not `claude mcp add` it by hand or the other tools will drift.
 
 Notes per server:
 
@@ -261,7 +261,7 @@ A bucket of skills synced from the claude.ai account rather than installed on th
 machine. They ride with the Anthropic login, the same way the connectors in section 3
 do, so there is nothing to replicate here and nothing to bundle. Do not copy this folder.
 
-> Replicate with `./scripts/install-skills.sh` (the manifest) plus `./scripts/sync.sh skills` (links `skills/` into every tool), or re-install individually via the `find-skills` / `skill-creator` workflow. The `context7-mcp` skill is auto-installed when you run `npx ctx7 setup`.
+> Replicate with `./scripts/install-skills.sh` (the manifest) plus `./scripts/sync.py skills` (links `skills/` into every tool), or re-install individually via the `find-skills` / `skill-creator` workflow. The `context7-mcp` skill is auto-installed when you run `npx ctx7 setup`.
 >
 > **screen-demo** lives at its own repo (454 MB — Remotion + Steel deps, too large to bundle here):
 > ```bash

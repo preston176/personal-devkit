@@ -315,7 +315,7 @@ This repo gives you two install paths:
 
 # Or selectively, by source
 npx skills add clerk/skills@clerk-nextjs-patterns -g -y   # marketplace
-./scripts/sync.sh skills                                   # own/vendored (in-repo), linked into every tool
+./scripts/sync.py skills                                   # own/vendored (in-repo), linked into every tool
 npx -y skillfish add plurigrid/asi reverse-engineering --global --yes   # skillfish
 ```
 
@@ -327,11 +327,11 @@ Find new skills via the `find-skills` skill inside Claude Code, or browse
 | Source | Where it lives | How it replicates |
 |---|---|---|
 | Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, tdd, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | real folder in `~/.agents/skills/` (read by Codex, Cline, Gemini, Cursor, Copilot), symlinked from `~/.claude/skills/` | `npx skills add <owner/repo@skill> -g -y` |
-| Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | `skills/` in this repo, symlinked into `~/.agents/skills/` and `~/.claude/skills/` by `scripts/sync.sh` | vendored in `skills/`. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
+| Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | `skills/` in this repo, symlinked into `~/.agents/skills/` and `~/.claude/skills/` by `scripts/sync.py` | vendored in `skills/`. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
 | skillfish (reverse-engineering) | real folder under `~/.claude/skills/` with a `.skillfish.json` pin, also copied into `~/.codex`, `~/.gemini`, `~/.cline`, `~/.qwen`, `~/.github` | `npx -y skillfish add <owner/repo> <skill> --global --yes` (for repos that nest skills where `npx skills` can't find them) |
 | Auto-installed (context7-mcp) | real folder under `~/.claude/skills/` | comes for free with `npx ctx7 setup` |
-| Own installer (impeccable) | real folder under `~/.claude/skills/` (sync.sh links it into `~/.agents/skills/`), plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
-| Own installer (ui-ux-pro-max suite) | 7 real folders under `~/.claude/skills/` (sync.sh links them into `~/.agents/skills/`) | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
+| Own installer (impeccable) | real folder under `~/.claude/skills/` (sync.py links it into `~/.agents/skills/`), plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
+| Own installer (ui-ux-pro-max suite) | 7 real folders under `~/.claude/skills/` (sync.py links them into `~/.agents/skills/`) | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
 | Heavy (screen-demo, 454 MB) | real folder under `~/.agents/skills/` | install on demand; too big to bundle |
 | CLI-backed (the 8 `higgsfield-*` routers) | symlink under `~/.claude/skills/`, but useless without the CLI | `npx skills add` for the skill, then `npm i -g @higgsfield/cli && higgsfield login` |
 | Plugin-bundled (superpowers, pr-review-toolkit, mcpmarket-me) | under `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/` | `/plugin install <name>` from inside Claude Code |

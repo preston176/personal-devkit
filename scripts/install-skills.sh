@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
 # Install all agent skills used in this setup (Claude Code, Codex, Cursor,
-# Gemini CLI, Copilot, Cline all read them; see scripts/sync.sh).
+# Gemini CLI, Copilot, Cline all read them; see scripts/sync.py).
 #
 # Main sources (special cases in sections 3-7):
 #   1. Marketplace skills via the `npx skills` CLI (skills.sh ecosystem).
-#   2. Own/vendored skills in skills/, symlinked by scripts/sync.sh into
+#   2. Own/vendored skills in skills/, symlinked by scripts/sync.py into
 #      ~/.agents/skills (read by Codex, Cline, Gemini, Cursor, Copilot) and ~/.claude/skills.
 #
 # Run after scripts/install.sh. Re-running is idempotent (npx skills add is a
-# no-op on already-installed skills; sync.sh skips links that already exist).
+# no-op on already-installed skills; sync.py skips links that already exist).
 
 set -e
 
@@ -147,7 +147,7 @@ echo "✅ Marketplace skills processed (${#MARKETPLACE_SKILLS[@]} packages)"
 # clear-diagrams and repo-docs are my own (no upstream); clear-diagrams needs
 # python3 + Pillow to render.
 
-# Linked (not copied) by scripts/sync.sh at the end of this script, so edits in
+# Linked (not copied) by scripts/sync.py at the end of this script, so edits in
 # this repo are live in every tool.
 
 # ---------- 3. skillfish skills (repos `npx skills add` cannot index) ----------
@@ -329,6 +329,6 @@ fi
 # ---------- 8. Link everything into every tool ----------
 # Own skills from skills/, plus anything the Claude-only installers above put in
 # ~/.claude/skills, become visible to every agent via ~/.agents/skills.
-"$SCRIPT_DIR/sync.sh" skills
+python3 "$SCRIPT_DIR/sync.py" skills
 
 echo "🎉 Done. Run \`ls ~/.agents/skills ~/.claude/skills\` to confirm."

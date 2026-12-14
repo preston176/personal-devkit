@@ -1,0 +1,215 @@
+"""python3 scripts/test_sync.py: unit tests for the MCP mechanics plus a full sync against a fake $HOME."""
+import contextlib
+import dataclasses
+import io
+import json
+import os
+import sys
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import sync
+from devkit import mcp
+from devkit import tools as registry
+
+CODEX = '''model = "gpt"
+
+[mcp_servers.keep]
+command = "x"
+enabled = false
+
+[mcp_servers.ctx]
+url = "old"
+
+[mcp_servers.ctx.http_headers]
+K = "old"
+
+[profiles.a]
+model = "b"
+'''
+
+
+class McpMechanics(unittest.TestCase):
+    def test_strip_keeps_unmanaged_tables(self):
+        out = tomllib.loads(mcp.strip_tables(CODEX, {"ctx"}))
+        self.assertEqual(set(out["mcp_servers"]), {"keep"})
+        self.assertEqual((out["model"], out["profiles"]["a"]["model"]), ("gpt", "b"))
+
+    def test_toml_round_trip_with_awkward_values(self):
+        entry = {"command": "npx", "args": ["-y", 'a "q"'], "enabled": False, "env": {"A B": "ü\\x"}}
+        text = CODEX + "\n" + "\n".join(mcp.toml_table("mcp_servers.new", entry)) + "\n"
+        self.assertEqual(tomllib.loads(text)["mcp_servers"]["new"], entry)
+
+    def test_merge_keeps_tool_flags_drops_old_transport(self):
+        old = {"type": "http", "url": "old", "disabled": True, "tools": ["a"]}
+        self.assertEqual(mcp.merge(old, mcp.RENDER["copilot"]({"url": "new"})),
+                         {"type": "http", "url": "new", "tools": ["a"], "disabled": True})
+
+    def test_render_formats(self):
+        s = {"url": "u", "headers": {"K": "v"}}
+        self.assertEqual(mcp.RENDER["gemini"](s), {"httpUrl": "u", "headers": {"K": "v"}})
+        self.assertEqual(mcp.RENDER["codex"](s), {"url": "u", "http_headers": {"K": "v"}})
+        self.assertEqual(mcp.RENDER["cline"]({"url": "u"}), {"type": "streamableHttp", "url": "u"})
+        self.assertEqual(mcp.RENDER["cursor"]({"command": "c"}), {"command": "c", "args": []})
+
+    def test_norm_ignores_empty_env(self):
+        self.assertEqual(mcp.norm({"command": "c", "env": {}}), mcp.norm({"command": "c"}))
+
+    def test_expand_reports_missing(self):
+        missing = set()
+        self.assertEqual(mcp.expand({"a": ["${X}", "${Y}"]}, {"X": "1"}, missing), {"a": ["1", "${Y}"]})
+        self.assertEqual(missing, {"Y"})
+
+    def test_invalid_config_raises_config_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d, "c.json")
+            bad.write_text("{nope")
+            with self.assertRaises(mcp.ConfigError):
+                mcp.read(bad, "cursor")
+
+
+def write(path: Path, text: str):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+class FullSync(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = h = Path(self.tmp.name).resolve()
+        write(h / ".claude/CLAUDE.md", "old rules")
+        write(h / ".claude/rules/context7.md", "retired")
+        write(h / ".claude/skills/installer-skill/SKILL.md", "fresh")
+        write(h / ".claude/skills/synced/x/SKILL.md", "private")
+        write(h / ".agents/skills/installer-skill/SKILL.md", "stale copy")
+        write(h / ".agents/skills/synced/x/SKILL.md", "stale private copy")
+        write(h / ".codex/config.toml", CODEX)
+        write(h / ".gemini/settings.json", json.dumps({"theme": "x", "mcpServers": {"Neon": {"type": "http", "url": "old", "trust": True}}}))
+        (h / ".cursor").mkdir()
+        # Claude MCP goes through the real `claude` CLI, so it is switched off here.
+        self.tools = [dataclasses.replace(t, mcp=None) if t.name == "claude" else t for t in registry.TOOLS]
+        self.real_env_file, sync.ENV_FILE = sync.ENV_FILE, h / "no.env"  # don't read real secrets
+
+    def tearDown(self):
+        sync.ENV_FILE = self.real_env_file
+        self.tmp.cleanup()
+
+    def run_sync(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            sync.main(list(argv), home=self.home, tools=self.tools, environ={"HOME": str(self.home)})
+        return out.getvalue()
+
+    def test_dry_run_changes_nothing(self):
+        before = sorted(str(p) for p in self.home.rglob("*"))
+        self.run_sync("--dry-run")
+        self.assertEqual(sorted(str(p) for p in self.home.rglob("*")), before)
+
+    def test_full_sync_then_idempotent(self):
+        h = self.home
+        self.run_sync()
+        # rules
+        self.assertEqual(os.readlink(h / ".claude/CLAUDE.md"), str(sync.RULES))
+        self.assertEqual(os.readlink(h / "AGENTS.md"), str(sync.RULES))
+        self.assertTrue((h / ".cursor/rules/AGENTS.mdc").read_text().startswith(sync.MDC_HEADER))
+        self.assertFalse((h / ".claude/rules/context7.md").exists())
+        self.assertEqual(len(list((h / ".devkit-backups").rglob("context7.md"))), 1)
+        # skills: own skills linked; installer copy beats a stale hub copy; private skills leave the hub
+        own = next(p for p in sync.OWN_SKILLS.iterdir() if p.is_dir())
+        self.assertEqual(os.readlink(h / ".agents/skills" / own.name), str(own))
+        self.assertEqual(os.readlink(h / ".claude/skills" / own.name), str(own))
+        self.assertEqual(os.readlink(h / ".agents/skills/installer-skill"), str(h / ".claude/skills/installer-skill"))
+        self.assertFalse(os.path.lexists(h / ".agents/skills/synced"))
+        self.assertTrue((h / ".claude/skills/synced/x/SKILL.md").exists())
+        # mcp: managed servers added; unmanaged servers, other settings and per-tool flags kept
+        codex = tomllib.loads((h / ".codex/config.toml").read_text())
+        self.assertEqual(codex["mcp_servers"]["keep"], {"command": "x", "enabled": False})
+        self.assertEqual(codex["profiles"]["a"]["model"], "b")
+        self.assertIn("chrome-devtools", codex["mcp_servers"])
+        gemini = json.loads((h / ".gemini/settings.json").read_text())
+        self.assertEqual(gemini["theme"], "x")
+        self.assertEqual(gemini["mcpServers"]["Neon"], {"httpUrl": "https://mcp.neon.tech/mcp", "trust": True})
+        self.assertIn("chrome-devtools", json.loads((h / ".cursor/mcp.json").read_text())["mcpServers"])
+        # second run: nothing to do
+        again = self.run_sync()
+        self.assertFalse(any(m in again for m in ("🔗", "💾", "📝", "+ ", "~ ")), again)
+
+
+class Recovery(FullSync):
+    """Restore, re-run and odd-machine cases. Reuses FullSync's fake $HOME."""
+
+    def backups(self, name):
+        return sorted((self.home / ".devkit-backups").rglob(name))
+
+    def test_same_second_backups_never_overwrite_or_nest(self):
+        h = self.home
+        fs = sync.Fs(h, h / ".devkit-backups" / "same", dry=False)
+        for content in ("first", "second"):
+            write(h / "f.txt", content)
+            fs.stash(h / "f.txt")
+            (h / "d").mkdir()
+            fs.stash(h / "d")
+        texts = sorted(p.read_text() for p in self.backups("f.txt*"))
+        self.assertEqual(texts, ["first", "second"])
+        self.assertEqual(list((h / ".devkit-backups/same").glob("d*/d")), [])  # second dir not nested in first
+
+    def test_restore_backup_then_resync(self):
+        h = self.home
+        self.run_sync()
+        backup = self.backups("CLAUDE.md")[0]
+        (h / ".claude/CLAUDE.md").unlink()
+        backup.rename(h / ".claude/CLAUDE.md")  # user restores their old file
+        self.run_sync()
+        self.assertEqual(os.readlink(h / ".claude/CLAUDE.md"), str(sync.RULES))
+        self.assertEqual([p.read_text() for p in self.backups("CLAUDE.md")], ["old rules"])
+
+    def test_moved_repo_links_are_repointed(self):
+        h = self.home
+        self.run_sync()
+        old = h / ".claude/CLAUDE.md"
+        old.unlink()
+        old.symlink_to(h / "old-repo-location/rules/AGENTS.md")  # dangling, as after moving the repo
+        self.run_sync()
+        self.assertEqual(os.readlink(old), str(sync.RULES))
+
+    def test_dangling_skill_links_are_cleaned(self):
+        h = self.home
+        self.run_sync()
+        gone = h / ".claude/skills/installer-skill"
+        for f in gone.iterdir():
+            f.unlink()
+        gone.rmdir()  # user uninstalled a Claude-only skill
+        (h / ".claude/skills/removed-own").symlink_to(sync.OWN_SKILLS / "removed-own")  # own skill deleted from repo
+        self.run_sync()
+        self.assertFalse(os.path.lexists(h / ".agents/skills/installer-skill"))
+        self.assertFalse(os.path.lexists(h / ".claude/skills/removed-own"))
+
+    def test_claude_skills_dir_that_is_the_hub(self):
+        h = self.home
+        real = h / ".agents/skills/npx-skill"
+        write(real / "SKILL.md", "installed by npx skills")
+        claude_skills = h / ".claude/skills"
+        for p in claude_skills.iterdir():
+            os.rename(p, h / ".agents/skills" / p.name) if not os.path.lexists(h / ".agents/skills" / p.name) else None
+        sync.Fs(h, h / "x", False).stash(claude_skills)
+        claude_skills.symlink_to(h / ".agents/skills")
+        self.run_sync()
+        self.assertTrue(real.is_dir() and not real.is_symlink())
+        self.assertEqual((real / "SKILL.md").read_text(), "installed by npx skills")
+
+    def test_odd_configs_are_skipped_not_crashed(self):
+        h = self.home
+        write(h / ".codex/config.toml", 'mcp_servers.chrome-devtools.command = "old"\n')  # dotted keys, not a table
+        write(h / ".cursor/mcp.json", "[]")  # valid JSON, wrong shape
+        out = self.run_sync("mcp")
+        self.assertIn("❌ codex", out)
+        self.assertIn("❌ cursor", out)
+        self.assertEqual((h / ".codex/config.toml").read_text(), 'mcp_servers.chrome-devtools.command = "old"\n')
+        self.assertIn("✅ gemini", out)  # one bad tool doesn't stop the others
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -21,14 +21,19 @@ My personal dev environment for every AI coding tool I use (Claude Code, Codex, 
 ├── agent/prompt.md          ← the dry-run import prompt to paste into any agent
 │
 └── scripts/
-    ├── sync.sh              ← link rules + skills and write MCP configs for every tool (--dry-run first)
-    ├── mcp_sync.py          ← the MCP part of sync.sh (test: python3 scripts/test_mcp_sync.py)
+    ├── sync.py              ← POLICY: link rules + skills, write MCP configs for every tool (--dry-run first)
+    ├── devkit/tools.py      ← DATA: where each tool keeps rules/skills/MCP (edit this to add a tool)
+    ├── devkit/fs.py         ← MECHANICS: link / stash / write, with backups and dry-run
+    ├── devkit/mcp.py        ← MECHANICS: servers.json + every tool's MCP config format
+    ├── test_sync.py         ← python3 scripts/test_sync.py (full sync against a fake $HOME)
     ├── install-skills.sh    ← the skill manifest: marketplace, skillfish, own installers, REA/Ghidra
     ├── install.sh           ← restore vscode/ onto a new machine
     └── export.sh            ← snapshot VS Code back into the repo
 ```
 
 ## How each tool is wired
+
+Source of truth: [`scripts/devkit/tools.py`](./scripts/devkit/tools.py). This table is a summary of it.
 
 | | Rules | Skills | MCP |
 |---|---|---|---|
@@ -58,17 +63,17 @@ git clone https://github.com/preston176/personal-devkit.git
 cd personal-devkit
 cp mcp/.env.example mcp/.env      # fill in CONTEXT7_API_KEY etc.
 ./scripts/install.sh              # VS Code settings, keybindings, extensions
-./scripts/sync.sh --dry-run       # see what would change in every AI tool
-./scripts/sync.sh                 # rules + skills + MCP into every installed tool
+./scripts/sync.py --dry-run       # see what would change in every AI tool
+./scripts/sync.py                 # rules + skills + MCP into every installed tool
 ./scripts/install-skills.sh       # marketplace skills + own installers + REA/Ghidra
 ```
 
-Then OAuth into composio, firecrawl and Neon in each tool (`/mcp` in Claude Code). Re-run `./scripts/sync.sh` after installing a new AI tool or editing `mcp/servers.json`. Anything it replaces is moved to `~/.devkit-backups/<timestamp>/`.
+Then OAuth into composio, firecrawl and Neon in each tool (`/mcp` in Claude Code). Re-run `./scripts/sync.py` after installing a new AI tool or editing `mcp/servers.json`. Anything it replaces is moved to `~/.devkit-backups/<timestamp>/`.
 
 ## Making changes
 
 - **Rules or own skills:** edit them in this repo (or through any tool; they're symlinks). Every tool sees the change immediately. Commit and push.
-- **MCP server:** add it to `mcp/servers.json`, run `./scripts/sync.sh mcp`. Removing one from the file does not remove it from the tools; delete it there by hand.
+- **MCP server:** add it to `mcp/servers.json`, run `./scripts/sync.py mcp`. Removing one from the file does not remove it from the tools; delete it there by hand.
 - **VS Code:** `./scripts/export.sh`, then commit.
 
 ## Requirements
