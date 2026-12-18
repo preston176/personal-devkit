@@ -23,14 +23,19 @@ Duplicated code is a bug. Treat these as hard rules, not suggestions:
 
 ## No regressions (MANDATORY)
 
-- Keep existing callers and behavior working. Never weaken, skip or delete a test to make it pass.
+- Keep existing callers and behavior working. Never weaken, skip or delete a test to make it pass, unless I ask.
 - Every change handles edge cases: empty/null, zero/negative, boundaries, duplicates, invalid input, failures, and concurrency where relevant.
+- **Edge cases before code.** For any non-trivial change (new logic, a flow, state, money, auth, parsing), first reply with a short numbered list of the edge cases and failure modes you will handle, then stop and wait for my OK before writing code. One list covers the whole request, even if it is built in slices. Skip this only for trivial edits (copy, styling, renames, one-line fixes) or when I say "just do it". If no human can answer (subagent, scheduled or non-interactive run), include the list in your summary and proceed.
+- **Tests from the list.** For changes with real logic, write the tests for the approved edge cases first, then the code that makes them pass. Not needed for pure layout/styling.
+- **Small slices.** Build one feature plus its tests per pass. If a request spans several, say how you'll split it and do them one at a time.
+- **Check where tests can't reach.** If the change depends on a real browser, a production build, middleware, or an external service, say so and verify it there (or state that you didn't).
+- **Known traps.** If the project's instruction file (CLAUDE.md / AGENTS.md) or memory lists known traps/recurring bugs, check the change against each one before calling it done.
 - Verify narrowly: tests for touched files plus type check. Full suite only before commit. Show only failing output.
 - State what you did not verify.
 
 ## Task tracking
 
-- Keep a `todo.todo` (or any `*.todo`) file at the repo root as a per-project scratchpad for what's done, what's pending, and open blockers. Gitignored by convention (`*.todo` and `todo.todo` in `.gitignore`). Update it as the work progresses so the next session has context without having to re-derive it. Prefer it to inline chat summaries for anything that outlives one conversation.
+- Keep a `todo.todo` (or any `*.todo`) file at the repo root as a per-project scratchpad for what's done, what's pending, and open blockers. Gitignored by convention (`*.todo` and `todo.todo` in `.gitignore`; add them if missing). Update it as the work progresses so the next session has context without having to re-derive it. Prefer it to inline chat summaries for anything that outlives one conversation.
 
 ## Library docs (Context7)
 
