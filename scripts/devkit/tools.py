@@ -48,3 +48,11 @@ RETIRED_RULES = [
     ".cursor/rules/context7.mdc",
     "Documents/Cline/Rules/code-reuse.md",
 ]
+
+# Project todo files: every ~/Code/<TODO_FOLDERS>/**/*.todo is stored in the private
+# TODOS_REPO at the same relative path and symlinked back into its project.
+CODE_ROOT = "Code"
+TODOS_REPO = "Code/todos"
+TODO_FOLDERS = ("personal", "work", "archive")
+TODO_SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "Pods", "venv"}  # plus any .dotdir
+TODOS_REMOTE = "preston176/todos"  # GitHub repo; must be private, sync.py refuses to push otherwise

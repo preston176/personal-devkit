@@ -8,6 +8,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -95,10 +96,28 @@ class FakeHome(unittest.TestCase):
         # Claude MCP goes through the real `claude` CLI, so it is switched off here.
         self.tools = [dataclasses.replace(t, mcp=None) if t.name == "claude" else t for t in registry.TOOLS]
         self.real_env_file, sync.ENV_FILE = sync.ENV_FILE, h / "no.env"  # don't read real secrets
+        self.calls, self.failing = [], set()  # git/gh are faked: a call fails if any word in self.failing is in it
+        patcher = unittest.mock.patch.object(sync, "run", self.fake_run)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def tearDown(self):
         sync.ENV_FILE = self.real_env_file
         self.tmp.cleanup()
+
+    def fake_run(self, cmd, cwd=None):
+        self.calls.append(" ".join(cmd))
+        if any(w in cmd for w in self.failing):
+            return False, "fake failure"
+        if cmd[:2] == ["git", "clone"]:
+            Path(cmd[-1], ".git").mkdir(parents=True)
+        if cmd[:2] == ["gh", "repo"]:
+            return True, self.visibility
+        if cmd[1:3] == ["status", "--porcelain"]:
+            return True, "M x" if self.dirty else ""
+        return True, ""
+
+    visibility, dirty = "PRIVATE", True
 
     def run_sync(self, *argv):
         out = io.StringIO()
@@ -419,6 +438,174 @@ class SecondReviewFindings(FakeHome):
         with contextlib.redirect_stdout(out):
             sync.main(["undo"], home=self.home, environ={"HOME": str(self.home)})  # real registry: claude enabled
         self.assertIn("undo --run 20261214-120000", out.getvalue())
+
+
+class Todos(FakeHome):
+    """sync.py todos: every ~/Code/{personal,work,archive}/**/*.todo lives in ~/Code/todos, linked back."""
+
+    def setUp(self):
+        super().setUp()
+        self.code = self.home / registry.CODE_ROOT
+        self.repo = self.home / registry.TODOS_REPO
+        self.repo.mkdir(parents=True)
+
+    def local(self, rel):
+        return self.code / rel
+
+    def stored(self, rel):
+        return self.repo / rel
+
+    def test_real_todo_moves_into_repo_and_is_linked_back(self):
+        write(self.local("personal/app/todo.todo"), "a")
+        self.run_sync("todos")
+        self.assertEqual(self.stored("personal/app/todo.todo").read_text(), "a")
+        self.assertTrue(self.local("personal/app/todo.todo").is_symlink())
+        self.assertEqual(self.local("personal/app/todo.todo").read_text(), "a")
+
+    def test_nested_paths_other_names_and_spaces(self):
+        for rel in ["work/client/x/todo.todo", "work/client/x/list.todo", "personal/FINAL YEAR/p/sub.todo", "archive/s/todo.todo"]:
+            write(self.local(rel), rel)
+        self.run_sync("todos")
+        for rel in ["work/client/x/todo.todo", "work/client/x/list.todo", "personal/FINAL YEAR/p/sub.todo", "archive/s/todo.todo"]:
+            self.assertEqual(self.stored(rel).read_text(), rel)
+            self.assertTrue(self.local(rel).is_symlink())
+
+    def test_new_machine_links_cloned_projects_and_skips_missing_ones(self):
+        write(self.stored("personal/here/todo.todo"), "h")
+        write(self.stored("personal/gone/todo.todo"), "g")
+        (self.code / "personal/here").mkdir(parents=True)
+        out = self.run_sync("todos")
+        self.assertEqual(self.local("personal/here/todo.todo").read_text(), "h")
+        self.assertFalse((self.code / "personal/gone").exists())
+        self.assertIn("not cloned", out)
+
+    def test_conflicting_copies_are_both_kept(self):
+        write(self.stored("personal/app/todo.todo"), "remote")
+        write(self.local("personal/app/todo.todo"), "local")
+        out = self.run_sync("todos")
+        self.assertEqual(self.stored("personal/app/todo.todo").read_text(), "remote")
+        self.assertFalse(self.local("personal/app/todo.todo").is_symlink())
+        self.assertEqual(self.local("personal/app/todo.todo").read_text(), "local")
+        self.assertIn("conflict", out)
+
+    def test_identical_copies_just_link(self):
+        write(self.stored("personal/app/todo.todo"), "same")
+        write(self.local("personal/app/todo.todo"), "same")
+        self.run_sync("todos")
+        self.assertTrue(self.local("personal/app/todo.todo").is_symlink())
+
+    def test_outside_top_folders_and_junk_dirs_are_skipped(self):
+        write(self.code / "loose/todo.todo", "x")
+        write(self.local("personal/app/node_modules/pkg/todo.todo"), "x")
+        write(self.local("personal/app/.git/todo.todo"), "x")
+        out = self.run_sync("todos")
+        self.assertFalse((self.code / "loose/todo.todo").is_symlink())
+        self.assertFalse(self.stored("personal/app/node_modules").exists())
+        self.assertFalse(self.stored("personal/app/.git").exists())
+        self.assertIn("loose/todo.todo", out)  # reported, not silently ignored
+
+    def test_broken_link_is_relinked_when_repo_has_it_else_reported(self):
+        write(self.stored("personal/a/todo.todo"), "a")
+        self.local("personal/a").mkdir(parents=True)
+        self.local("personal/a/todo.todo").symlink_to(self.home / "old/place/todo.todo")
+        self.local("personal/b").mkdir(parents=True)
+        self.local("personal/b/todo.todo").symlink_to(self.home / "nowhere/todo.todo")
+        out = self.run_sync("todos")
+        self.assertEqual(self.local("personal/a/todo.todo").read_text(), "a")
+        self.assertIn("broken", out)
+
+    def test_missing_repo_is_reported_and_all_still_runs(self):
+        self.repo.rmdir()
+        self.failing = {"clone"}
+        write(self.local("personal/app/todo.todo"), "a")
+        out = self.run_sync()
+        self.assertIn("todos repo", out)
+        self.assertFalse(self.local("personal/app/todo.todo").is_symlink())
+        self.assertTrue((self.home / ".claude/CLAUDE.md").is_symlink())  # rest of sync ran
+
+    def test_dry_run_changes_nothing(self):
+        write(self.local("personal/app/todo.todo"), "a")
+        before = self.snapshot()
+        self.run_sync("todos", "--dry-run")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_undo_restores_real_files_and_rerun_is_noop(self):
+        write(self.local("personal/app/todo.todo"), "a")
+        before = self.snapshot()
+        self.run_sync("todos")
+        self.assertNotIn("🔗", self.run_sync("todos"))  # second run: nothing left to do
+        self.run_sync("undo", "--run", sorted((self.home / ".devkit-backups").iterdir())[0].name)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_file_tracked_by_project_git_is_left_alone(self):
+        write(self.local("personal/app/todo.todo"), "a")
+        with unittest.mock.patch.object(sync, "git_tracks", return_value=True):
+            out = self.run_sync("todos")
+        self.assertFalse(self.local("personal/app/todo.todo").is_symlink())
+        self.assertIn("tracked", out)
+
+
+class TodosRemote(FakeHome):
+    """Slice (b): clone on a new machine, pull --rebase before linking, push only to a private repo."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = self.home / registry.TODOS_REPO
+        self.proj = self.home / registry.CODE_ROOT / "personal/app"
+        write(self.proj / "todo.todo", "a")
+
+    def git_repo(self):
+        (self.repo / ".git").mkdir(parents=True)
+
+    def test_missing_repo_is_cloned_then_linked(self):
+        self.run_sync("todos")
+        self.assertTrue(any(c.startswith("git clone") for c in self.calls))
+        self.assertTrue((self.proj / "todo.todo").is_symlink())
+
+    def test_failed_clone_is_reported_and_nothing_linked(self):
+        self.failing = {"clone"}
+        out = self.run_sync("todos")
+        self.assertIn("todos repo", out)
+        self.assertFalse((self.proj / "todo.todo").is_symlink())
+
+    def test_offline_pull_still_links_and_does_not_push(self):
+        self.git_repo()
+        self.failing = {"pull"}
+        out = self.run_sync("todos")
+        self.assertIn("pull failed", out)
+        self.assertTrue((self.proj / "todo.todo").is_symlink())
+        self.assertFalse(any(c.startswith("git push") for c in self.calls))
+
+    def test_rebase_conflict_is_aborted_never_forced(self):
+        self.git_repo()
+        self.failing = {"pull"}
+        self.run_sync("todos")
+        self.assertIn("git rebase --abort", self.calls)
+        self.assertFalse(any("--force" in c or " -f" in c for c in self.calls))
+
+    def test_push_refused_unless_repo_is_private(self):
+        self.git_repo()
+        self.visibility = "PUBLIC"
+        out = self.run_sync("todos")
+        self.assertIn("not private", out)
+        self.assertFalse(any(c.startswith("git push") for c in self.calls))
+
+    def test_private_repo_commits_and_pushes(self):
+        self.git_repo()
+        self.run_sync("todos")
+        self.assertTrue(any(c.startswith("git commit") for c in self.calls))
+        self.assertIn("git push", self.calls)
+
+    def test_clean_repo_skips_commit_but_still_pushes(self):
+        self.git_repo()
+        self.dirty = False
+        self.run_sync("todos")
+        self.assertFalse(any(c.startswith("git commit") for c in self.calls))
+
+    def test_dry_run_runs_no_git(self):
+        self.git_repo()
+        self.run_sync("todos", "--dry-run")
+        self.assertEqual(self.calls, [])
 
 
 if __name__ == "__main__":

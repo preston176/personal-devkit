@@ -43,9 +43,14 @@ Otherwise pick the section matching the argument. Unclear argument? Show the men
    `REPO/rules/AGENTS.md` into Cursor → Settings → Rules → User Rules; restart agents.
 
 ## sync
-`python3 REPO/scripts/sync.py [rules|skills|mcp] --dry-run`, summarize, then run.
+`python3 REPO/scripts/sync.py [rules|skills|mcp|todos] --dry-run`, summarize, then run.
 Rules and own skills are symlinks, so edits are already live; only new skills,
 new tools and MCP changes need a sync.
+
+**Todos:** `sync.py todos` keeps every `~/Code/{personal,work,archive}/**/*.todo` in the
+private repo `preston176/todos` (cloned to `~/Code/todos` if missing), symlinked back into
+each project. It commits, pulls with rebase, links, then pushes, and refuses to push if the
+repo is not private. A pull conflict is aborted and reported, never forced.
 
 **Changing MCP servers:** edit `REPO/mcp/servers.json` (`{"command","args","env"}`
 or `{"url","headers"}`; secrets as `${NAME}` with the value in `mcp/.env` and an

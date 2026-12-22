@@ -2,13 +2,14 @@
 """Point every installed AI tool at this repo. Safe to re-run; anything replaced
 goes to ~/.devkit-backups/<timestamp>/.
 
-    python3 scripts/sync.py [all|rules|skills|mcp] [--dry-run]
+    python3 scripts/sync.py [all|rules|skills|mcp|todos] [--dry-run]
     python3 scripts/sync.py undo [--run YYYYMMDD-HHMMSS] [--dry-run]
     python3 scripts/sync.py remove-mcp NAME [--dry-run]
 
   rules   rules/AGENTS.md -> each tool's rules file (symlink; Cursor gets a generated .mdc)
   skills  skills/* -> ~/.agents/skills (+ tools that don't read it); tool-installed skills -> ~/.agents/skills
   mcp     mcp/servers.json -> each tool's MCP config (adds/updates only)
+  todos   ~/Code/{personal,work,archive}/**/*.todo -> stored in ~/Code/todos, linked back; pull --rebase, push (private repo only)
   undo    reverse the latest run (or --run) from its backup manifest; undo is itself undoable
   remove-mcp  remove a server from every tool (delete it from servers.json first); undoable
 
@@ -23,6 +24,7 @@ if sys.version_info < (3, 11):
 import argparse
 import json
 import os
+import subprocess
 from pathlib import Path
 
 from devkit import mcp
@@ -73,6 +75,101 @@ def sync_skills(fs: Fs, home: Path, tools: list) -> None:
                 fs.stash(hub / d.name)
             else:
                 fs.link(d, hub / d.name)
+
+
+def git_tracks(path: Path) -> bool:
+    """True if path's own project repo commits it (then it is that project's file, not ours)."""
+    r = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", path.name], capture_output=True)
+    return r.returncode == 0
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> tuple[bool, str]:
+    """The one place sync.py runs git/gh (tests fake it). Never raises; (ok, output)."""
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, str(e)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def commit_todos(repo: Path, message: str) -> None:
+    ok, status = run(["git", "status", "--porcelain"], repo)
+    if ok and status:
+        run(["git", "add", "-A"], repo)
+        run(["git", "commit", "-qm", message], repo)
+
+
+def pull_todos(repo: Path) -> bool:
+    """Commit local edits, then rebase onto the remote. On any failure undo the rebase, never force."""
+    commit_todos(repo, "Update todos")
+    ok, out = run(["git", "pull", "--rebase", "-q"], repo)
+    if not ok:
+        run(["git", "rebase", "--abort"], repo)
+        print(f"⚠️  todos pull failed (offline or conflict; nothing pushed). Resolve in {repo}: {out[:200]}")
+    return ok
+
+
+def push_todos(repo: Path) -> None:
+    commit_todos(repo, "Update todos")
+    ok, vis = run(["gh", "repo", "view", registry.TODOS_REMOTE, "--json", "visibility", "-q", ".visibility"])
+    if vis != "PRIVATE":
+        print(f"❌ {registry.TODOS_REMOTE} is not private (or gh can't see it: {vis[:100]}); refusing to push")
+        return
+    ok, out = run(["git", "push"], repo)
+    print("⬆️  todos pushed" if ok else f"⚠️  todos push failed: {out[:200]}")
+
+
+def find_todos(root: Path, skip: Path) -> list[Path]:
+    found = []
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in registry.TODO_SKIP_DIRS
+                         and Path(dirpath, d) != skip)
+        found += [Path(dirpath, f) for f in sorted(files) if f.endswith(".todo")]
+    return found
+
+
+def sync_todos(fs: Fs, home: Path) -> None:
+    print("📋 Todos")
+    code, repo = home / registry.CODE_ROOT, home / registry.TODOS_REPO
+    if not repo.is_dir() and not fs.dry:
+        ok, out = run(["git", "clone", "-q", f"https://github.com/{registry.TODOS_REMOTE}.git", str(repo)])
+        print(f"⬇️  cloned {registry.TODOS_REMOTE}" if ok else f"⚠️  clone failed: {out[:200]}")
+    if not repo.is_dir():
+        print(f"⚠️  no todos repo at {fs.show(repo)}; clone {registry.TODOS_REMOTE} there, then run: sync.py todos")
+        return
+    online = (repo / ".git").is_dir() and not fs.dry and pull_todos(repo)
+    rels = set()
+    for p in find_todos(code, repo) if code.is_dir() else []:
+        rel = p.relative_to(code)
+        if rel.parts[0] in registry.TODO_FOLDERS:
+            rels.add(rel)
+        elif not p.is_symlink():
+            print(f"⚠️  {fs.show(p)}: not under {'/'.join(registry.TODO_FOLDERS)}; skipped")
+    rels |= {p.relative_to(repo) for p in find_todos(repo, repo)}
+    for rel in sorted(rels):
+        local, stored = code / rel, repo / rel
+        if local.is_symlink():
+            if local.exists() and local.resolve() == stored.resolve():
+                continue
+            if not stored.exists():
+                print(f"⚠️  {fs.show(local)}: broken link and not in the todos repo; fix by hand")
+                continue
+            print(f"🩹 {fs.show(local)}: broken or stray link, relinking")
+        elif local.exists():
+            if git_tracks(local):
+                print(f"⚠️  {fs.show(local)}: tracked by its project's git; skipped (git rm --cached it first)")
+                continue
+            if stored.exists() and stored.read_text() != local.read_text():
+                print(f"⚠️  {fs.show(local)}: conflict with the todos repo copy; merge by hand, both kept")
+                continue
+            if not stored.exists():
+                fs.write(stored, local.read_text())
+        elif not local.parent.is_dir():
+            print(f"⏭️  {rel.parent}: project not cloned here; skipped")
+            continue
+        fs.link(stored, local)
+    if online:
+        push_todos(repo)
 
 
 def for_each_mcp_config(fs: Fs, home: Path, tools: list, decide) -> None:
@@ -141,7 +238,7 @@ def undo(fs: Fs, home: Path, tools: list, run_dir: Path) -> None:
 
 def main(argv=None, home: Path | None = None, tools: list | None = None, environ: dict | None = None) -> None:
     parser = argparse.ArgumentParser(description="Point every installed AI tool at this repo.")
-    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp", "undo", "remove-mcp"])
+    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp", "todos", "undo", "remove-mcp"])
     parser.add_argument("name", nargs="?", help="remove-mcp: the server to remove")
     parser.add_argument("--run", help="undo: backup folder name under ~/.devkit-backups (default: latest)")
     parser.add_argument("--dry-run", "-n", action="store_true", help="show what would change, change nothing")
@@ -170,6 +267,8 @@ def main(argv=None, home: Path | None = None, tools: list | None = None, environ
         sync_skills(fs, home, installed)
     if args.step in ("all", "mcp"):
         sync_mcp(fs, home, installed, environ)
+    if args.step in ("all", "todos"):
+        sync_todos(fs, home)
     if fs.backed_up:
         print(f"💾 Backups in {fs.show(fs.backup_dir)}")
 
