@@ -77,6 +77,7 @@ Then OAuth into composio, firecrawl and Neon in each tool (`/mcp` in Claude Code
 
 - **Rules or own skills:** edit them in this repo (or through any tool; they're symlinks). Every tool sees the change immediately. Commit and push.
 - **MCP server:** add it to `mcp/servers.json`, run `./scripts/sync.py mcp`. To remove one, delete it from `servers.json`, then `./scripts/sync.py remove-mcp <name>` takes it out of every tool (backed up and undoable).
+- **Todos:** every `~/Code/{personal,work,archive}/**/*.todo` is stored in the private repo [`preston176/todos`](https://github.com/preston176/todos) (`~/Code/todos`) and symlinked back. `./scripts/sync.py todos` clones it on a new machine, pulls, links, and pushes.
 - **VS Code:** `./scripts/export.sh`, then commit.
 - **Undo:** `./scripts/sync.py undo --dry-run`, then `./scripts/sync.py undo` reverses the last run exactly (every run records a `manifest.json` in its backup folder). Run it again to re-apply; `--run <folder>` picks an older run.
 
