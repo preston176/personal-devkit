@@ -255,8 +255,10 @@ cat <<'EOF'
 
 ℹ️  Special-case skills / plugins not handled by this script:
 
-   • context7-mcp   → installed by `npx ctx7 setup` (run that separately;
-                      it also adds the MCP server and the rule)
+   • context7       → not installed on purpose: the MCP server (servers.json)
+                      brings its own instructions and rules/AGENTS.md has a
+                      one-line pointer. `npx ctx7 setup` would re-add a
+                      duplicate skill + rule.
 
    • higgsfield-*   → the 8 skills above are only routers; they shell out to
                       the `higgsfield` CLI, which is a separate global install

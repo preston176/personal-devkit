@@ -200,7 +200,6 @@ rerun with the new `GHIDRA_INSTALL_DIR`.
 **General dev**
 - `clear-diagrams` _(my own, vendored in `skills/`)_
 - `code-structure` _(source: `michaelshimeles/rstack`)_
-- `context7-mcp` _(installed by `npx ctx7 setup`)_
 - `create-task`
 - `diagnosing-bugs` _(marketplace: `mattpocock/skills`)_
 - `drizzle`
@@ -261,7 +260,7 @@ A bucket of skills synced from the claude.ai account rather than installed on th
 machine. They ride with the Anthropic login, the same way the connectors in section 3
 do, so there is nothing to replicate here and nothing to bundle. Do not copy this folder.
 
-> Replicate with `./scripts/install-skills.sh` (the manifest) plus `./scripts/sync.py skills` (links `skills/` into every tool), or re-install individually via the `find-skills` / `skill-creator` workflow. The `context7-mcp` skill is auto-installed when you run `npx ctx7 setup`.
+> Replicate with `./scripts/install-skills.sh` (the manifest) plus `./scripts/sync.py skills` (links `skills/` into every tool), or re-install individually via the `find-skills` / `skill-creator` workflow.
 >
 > **screen-demo** lives at its own repo (454 MB — Remotion + Steel deps, too large to bundle here):
 > ```bash

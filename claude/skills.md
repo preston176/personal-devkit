@@ -79,7 +79,6 @@ The most-used family. One router skill (`clerk`) dispatches into framework-speci
 
 | Skill | What it does |
 |---|---|
-| `context7-mcp` | Routes library / framework / SDK / API questions to the Context7 MCP server for current docs instead of relying on training data. Auto-installed by `npx ctx7 setup`. Companion rule at `~/.claude/rules/context7.md` makes this mandatory for any library question. |
 | `pdf-to-markdown` | Converts whole PDFs to clean Markdown so the agent can load the full document into context. Use when grep / page-by-page would miss something. |
 | `repo-docs` | Writes or refreshes a repo's engineering docs in my house style: README as an index plus a `docs/` folder of numbered, code-verified topic docs, glossary, known issues and diagrams. `disable-model-invocation`, so it only runs as `/repo-docs [doc-name]`. My own skill, vendored in `skills/`. |
 | `devkit` | Manual only (`disable-model-invocation`; zero tokens until used). `/devkit setup`, `/devkit sync`, `/devkit undo`, `/devkit status` drive `scripts/sync.py` to set up, restore, sync or undo this whole environment (Codex: `$devkit …`). Install on a new machine with `npx skills add preston176/personal-devkit --skill devkit -g -y`. My own skill, in `skills/`. |
@@ -281,7 +280,6 @@ repo and path in `~/.agents/.skill-lock.json`.
 | [morluto/rea](https://github.com/morluto/rea/tree/main/.agents/skills/reverse-engineer-anything) | `reverse-engineer-anything` | marketplace |
 | [plurigrid/asi](https://github.com/plurigrid/asi/tree/main/plugins/asi/skills/reverse-engineering) | `reverse-engineering` | skillfish |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `impeccable` | its own npm installer |
-| [upstash/context7](https://github.com/upstash/context7) | `context7-mcp` | `npx ctx7 setup` |
 | [michaelshimeles/rstack](https://github.com/michaelshimeles/rstack/tree/main/code-structure) | `code-structure` | standalone copy |
 | [elayadesign/ai-design-skills](https://github.com/elayadesign/ai-design-skills/tree/main/skills/landing-page-design) | `landing-page-design` | standalone copy |
 | [lobehub/lobehub](https://github.com/lobehub/lobehub/tree/canary/.agents/skills/drizzle) | `drizzle` | standalone copy |
@@ -330,7 +328,6 @@ Find new skills via the `find-skills` skill inside Claude Code, or browse
 | Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, tdd, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | real folder in `~/.agents/skills/` (read by Codex, Cline, Gemini, Cursor, Copilot), symlinked from `~/.claude/skills/` | `npx skills add <owner/repo@skill> -g -y` |
 | Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | `skills/` in this repo, symlinked into `~/.agents/skills/` and `~/.claude/skills/` by `scripts/sync.py` | vendored in `skills/`. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
 | skillfish (reverse-engineering) | real folder under `~/.claude/skills/` with a `.skillfish.json` pin, also copied into `~/.codex`, `~/.gemini`, `~/.cline`, `~/.qwen`, `~/.github` | `npx -y skillfish add <owner/repo> <skill> --global --yes` (for repos that nest skills where `npx skills` can't find them) |
-| Auto-installed (context7-mcp) | real folder under `~/.claude/skills/` | comes for free with `npx ctx7 setup` |
 | Own installer (impeccable) | real folder under `~/.claude/skills/` (sync.py links it into `~/.agents/skills/`), plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
 | Own installer (ui-ux-pro-max suite) | 7 real folders under `~/.claude/skills/` (sync.py links them into `~/.agents/skills/`) | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
 | Heavy (screen-demo, 454 MB) | real folder under `~/.agents/skills/` | install on demand; too big to bundle |
