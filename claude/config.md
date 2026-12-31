@@ -40,11 +40,11 @@ Note: `superpowers` is installed but currently **disabled** (`false`); `pr-revie
 
 ## 2. Global instructions (`~/.claude/CLAUDE.md`)
 
-`~/.claude/CLAUDE.md` is a symlink to [`rules/AGENTS.md`](../rules/AGENTS.md), the single rules file every AI tool reads (code reuse, no regressions, writing style, no AI attribution, task tracking, Context7). Edit it in the repo; `./scripts/sync.py rules` creates the links. See the wiring table in the [README](../README.md#how-each-tool-is-wired).
+`~/.claude/CLAUDE.md` is a symlink to [`rules/AGENTS.md`](../rules/AGENTS.md), the single rules file every AI tool reads (code reuse, no regressions, writing style, no AI attribution, task tracking, folder-scoped packs). Edit it in the repo; `./scripts/sync.py rules` creates the links. See the wiring table in the [README](../README.md#how-each-tool-is-wired).
 
 ### Global rules (`~/.claude/rules/`)
 
-Empty on purpose. The Context7 rule that `npx ctx7 setup` writes to `~/.claude/rules/context7.md` is now a section of `rules/AGENTS.md`; delete the file if ctx7 recreates it, or Claude gets the guidance twice.
+Empty on purpose. The Context7 rule that `npx ctx7 setup` writes to `~/.claude/rules/context7.md` is not needed: the Context7 MCP server's own instructions already say to look up docs first. Delete the file if ctx7 recreates it.
 
 ## 3. MCP servers (global / user scope)
 

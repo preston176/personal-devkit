@@ -340,7 +340,7 @@ Find new skills via the `find-skills` skill inside Claude Code, or browse
 ## How skills, rules, and plugins relate
 
 - **Skills** (`~/.claude/skills/<name>/SKILL.md`) — loaded on demand based on the task. The agent decides when to fire one. Think: domain-specific instruction packs.
-- **Rules** (`~/.claude/rules/<name>.md`) — always-on instructions. The Context7 rule, for example, *forces* the agent to look up library docs before answering. Use rules for guarantees, skills for capabilities.
+- **Rules** (`~/.claude/rules/<name>.md`) — always-on instructions, for example the no-regressions rules in `rules/AGENTS.md`. Use rules for guarantees, skills for capabilities.
 - **Plugins** (`~/.claude/plugins/`) — bundle of skills + agents + commands + hooks. Installed from a marketplace via `/plugin install <name>`. See [`config.md`](./config.md) for the marketplace I use.
 
 Skills are the unit you'll touch most often.

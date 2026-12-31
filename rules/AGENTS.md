@@ -10,16 +10,12 @@
 
 ## Code reuse (MANDATORY)
 
-Duplicated code is a bug. Treat these as hard rules, not suggestions:
+Duplicated code is a bug. Hard rules:
 
-- **Search before you write.** Before adding any function, component, hook, type, constant, query, or style, grep the codebase for something that already does it (or nearly does). If it exists, use it.
-- **Extend, don't copy.** If existing code almost fits, extend or generalize it (add a parameter, split out the shared core) and update its callers. Never copy-paste it and tweak the copy.
-- **No parallel implementations.** One source of truth per concept: one validator, one API client, one formatter, one type definition, one set of constants. Derive variants from it instead of redefining them.
-- **Rule of two.** The moment the same logic would appear in a second place, extract it into a shared helper/module and make both places call it.
-- **Fix bugs at the source.** Fix the shared code once, not each call site. Grep all callers first.
-- **Put shared code where the project already keeps it** (its existing `utils/`, `lib/`, `hooks/`, `components/ui/`, services, etc.). Follow the existing structure; don't invent a new layer.
-- **Don't over-abstract.** Reuse means removing real duplication, not building speculative frameworks, config options, or wrappers for one caller.
-- **Report it.** When you finish, say what you reused or extracted. If you find pre-existing duplication near your change, point it out (and consolidate it if it's in scope).
+- **Search before you write.** Grep for an existing function, component, hook, type, constant, query or style that does it (or nearly does). If one almost fits, extend it (add a parameter, split out the shared core) and update its callers; never copy-paste and tweak. One source of truth per concept.
+- **Rule of two.** When the same logic would appear in a second place, extract it to where the project already keeps shared code (`utils/`, `lib/`, `hooks/`, services) and call it from both. Fix bugs once in the shared code, after grepping all callers.
+- **Don't over-abstract.** No speculative frameworks, options or one-caller wrappers.
+- **Report it.** Say what you reused or extracted, and point out pre-existing duplication near your change (consolidate it if in scope).
 
 ## No regressions (MANDATORY)
 
@@ -42,10 +38,6 @@ Duplicated code is a bug. Treat these as hard rules, not suggestions:
 Some skill packs load only when the session starts in their folder, so they don't fill every context. If a task falls under one and the session isn't running there, stop and ask whether the user wants to restart in that folder before doing the work. Never reinstall a pack globally.
 
 - Security (bug bounty, pentest, red team, recon, OSINT, vulnerability hunting, `/hunt`, `/recon`): `~/Code/personal/bughunter`
-
-## Library docs
-
-- For any library, framework, SDK, API, CLI or cloud service, look up current docs with the Context7 MCP server (follow its own instructions) before web search, even when you think you know the answer.
 
 <!-- postman-cli:installation:start -->
 Postman CLI is installed on this device, and can be used for API Engineering work.
