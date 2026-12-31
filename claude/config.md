@@ -213,7 +213,6 @@ rerun with the new `GHIDRA_INSTALL_DIR`.
 - `repo-docs` _(my own, vendored in `skills/`; `/repo-docs` only)_
 - `resilient-web-app`
 - `reverse-engineer-anything` _(marketplace: `morluto/rea`)_
-- `reverse-engineering` _(skillfish: `plurigrid/asi`)_
 - `screen-demo` _(separate repo — see install command below)_
 - `shadcn`
 - `tdd` _(marketplace: `mattpocock/skills`)_

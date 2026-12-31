@@ -25,7 +25,7 @@ My personal dev environment for every AI coding tool I use (Claude Code, Codex, 
     ├── devkit/fs.py         ← MECHANICS: link / stash / write, with backups and dry-run
     ├── devkit/mcp.py        ← MECHANICS: servers.json + every tool's MCP config format
     ├── test_sync.py         ← python3 scripts/test_sync.py (sync, undo, restore and edge cases against a fake $HOME)
-    ├── install-skills.sh    ← the skill manifest: marketplace, skillfish, own installers, REA/Ghidra
+    ├── install-skills.sh    ← the skill manifest: marketplace, own installers, REA/Ghidra
     ├── install.sh           ← restore vscode/ onto a new machine
     └── export.sh            ← snapshot VS Code back into the repo
 ```

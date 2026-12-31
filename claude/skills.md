@@ -59,7 +59,6 @@ The most-used family. One router skill (`clerk`) dispatches into framework-speci
 | `review` | Reviews a pull request. |
 | `security-review` | Security review of pending changes on the current branch. |
 | `reverse-engineer-anything` | REA investigation playbook: routes a target (native binary, managed .NET, Electron/ASAR, APK, firmware, WASM, PE/ELF metadata, packet/HAR captures, live browser or Electron pages) to the right REA MCP tool, then works summary-first and keeps observations, inferences and unknowns separate with Evidence IDs. Also builds AgentEnv bundles of web apps. Fires when a question depends on a shipped binary or package, decompilation, or runtime evidence; skips plain source repos. Instructions only: the REA MCP server and engines (Ghidra, JADX, Binwalk, ...) need `npx rea-agents@latest setup` and their own installs. Source: [github.com/morluto/rea](https://github.com/morluto/rea/tree/main/.agents/skills/reverse-engineer-anything). |
-| `reverse-engineering` | Binary analysis reference: setup notes for the Ghidra (GhidrAssistMCP, GhidraMCP), IDA Pro, and radare2 MCP servers, step-by-step workflows for malware triage, vuln research, and CTF binaries, plus an r2 / Ghidra headless cheat sheet. Fires when you ask to disassemble, decompile, or analyze a binary. Docs only: the MCP servers and tools (`brew install radare2`, Ghidra) are separate installs. Source: [github.com/plurigrid/asi](https://github.com/plurigrid/asi/tree/main/plugins/asi/skills/reverse-engineering), installed via `skillfish`. |
 | `resilient-web-app` | Build-time defaults for web apps that survive backgrounded/idle tabs, expired sessions, and redeploys — no frozen spinners, stuck redirects, or hung actions. Fires when scaffolding a new web app/SPA, writing Server Actions, wiring auth/sessions, adding fetch/loading states, or adding SSE/WebSockets. Applied proactively, not just on review. |
 | `diagnosing-bugs` | Disciplined diagnosis loop for hard bugs and performance regressions: reproduce, hypothesize, instrument, bisect, fix, then verify, skipping phases only with a stated reason. Fires on "diagnose" / "debug this" or when something is broken, throwing, failing or slow. Ships helper agents and scripts. |
 
@@ -270,7 +269,6 @@ repo and path in `~/.agents/.skill-lock.json`.
 | [emilkowalski/skills](https://github.com/emilkowalski/skills) | `animate`, `animate-expo` | marketplace |
 | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max`, `banner-design` | `uipro init --ai claude --global` (script removes the other 5) |
 | [morluto/rea](https://github.com/morluto/rea/tree/main/.agents/skills/reverse-engineer-anything) | `reverse-engineer-anything` | marketplace |
-| [plurigrid/asi](https://github.com/plurigrid/asi/tree/main/plugins/asi/skills/reverse-engineering) | `reverse-engineering` | skillfish |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `impeccable` | its own npm installer |
 | [michaelshimeles/rstack](https://github.com/michaelshimeles/rstack/tree/main/code-structure) | `code-structure` | standalone copy |
 | [elayadesign/ai-design-skills](https://github.com/elayadesign/ai-design-skills/tree/main/skills/landing-page-design) | `landing-page-design` | standalone copy |
@@ -307,7 +305,6 @@ This repo gives you two install paths:
 # Or selectively, by source
 npx skills add clerk/skills@clerk-nextjs-patterns -g -y   # marketplace
 ./scripts/sync.py skills                                   # own/vendored (in-repo), linked into every tool
-npx -y skillfish add plurigrid/asi reverse-engineering --global --yes   # skillfish
 ```
 
 Find new skills via the `find-skills` skill inside Claude Code, or browse
@@ -319,9 +316,8 @@ Find new skills via the `find-skills` skill inside Claude Code, or browse
 |---|---|---|
 | Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | real folder in `~/.agents/skills/` (read by Codex, Cline, Gemini, Cursor, Copilot), symlinked from `~/.claude/skills/` | `npx skills add <owner/repo@skill> -g -y` |
 | Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | `skills/` in this repo, symlinked into `~/.agents/skills/` and `~/.claude/skills/` by `scripts/sync.py` | vendored in `skills/`. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
-| skillfish (reverse-engineering) | real folder under `~/.claude/skills/` with a `.skillfish.json` pin, also copied into `~/.codex`, `~/.gemini`, `~/.cline`, `~/.qwen`, `~/.github` | `npx -y skillfish add <owner/repo> <skill> --global --yes` (for repos that nest skills where `npx skills` can't find them) |
 | Own installer (impeccable) | real folder under `~/.claude/skills/` (sync.py links it into `~/.agents/skills/`), plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
-| Own installer (ui-ux-pro-max suite) | 7 real folders under `~/.claude/skills/` (sync.py links them into `~/.agents/skills/`) | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
+| Own installer (ui-ux-pro-max suite) | 2 real folders under `~/.claude/skills/` (the script deletes the other 5) (sync.py links them into `~/.agents/skills/`) | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
 | Heavy (screen-demo, 454 MB) | real folder under `~/.agents/skills/` | install on demand; too big to bundle |
 | CLI-backed (the 8 `higgsfield-*` routers) | symlink under `~/.claude/skills/`, but useless without the CLI | `npx skills add` for the skill, then `npm i -g @higgsfield/cli && higgsfield login` |
 | Plugin-bundled (superpowers, pr-review-toolkit, mcpmarket-me) | under `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/` | `/plugin install <name>` from inside Claude Code |
