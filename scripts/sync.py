@@ -63,7 +63,7 @@ def sync_skills(fs: Fs, home: Path, tools: list) -> None:
         for d in [hub, *tool_dirs]:
             fs.link(skill, d / skill.name)
     # A real folder in a tool's own skills dir came from that tool's installer
-    # (impeccable, ui-ux-pro-max, Claude-BugHunter) and is the copy it updates,
+    # (impeccable, Claude-BugHunter) and is the copy it updates,
     # so the hub links to it; fs.link stashes any stale copy already in the hub.
     for tool_dir in tool_dirs:
         if not tool_dir.is_dir():

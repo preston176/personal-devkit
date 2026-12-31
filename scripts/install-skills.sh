@@ -160,18 +160,6 @@ echo "🎨 Installing impeccable (design skills + anti-pattern detection)..."
 npx -y impeccable@latest install --global --providers claude --yes \
   || echo "  (skipped: install failed or already present)"
 
-# ---------- 4b. UI/UX Pro Max suite (its own npm CLI) ----------
-#
-# github.com/nextlevelbuilder/ui-ux-pro-max-skill. One command installs seven
-# skills into ~/.claude/skills; we keep ui-ux-pro-max and banner-design. Without --global it writes into the
-# current project's .claude/skills instead.
-
-echo "🎨 Installing UI/UX Pro Max suite (keeps 2 of its 7 skills)..."
-npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global < /dev/null \
-  || echo "  (skipped: install failed or already present)"
-# design, ui-styling, design-system and brand overlap impeccable + shadcn; slides needs design-system: drop them.
-rm -rf "$HOME/.claude/skills/"{design,ui-styling,design-system,brand,slides}
-
 # ---------- 5. REA MCP server + Ghidra (macOS arm64 only) ----------
 #
 # reverse-engineer-anything (marketplace list above) is instructions only. This
@@ -259,11 +247,6 @@ cat <<'EOF'
 
    • Plugins        → installed inside Claude Code, not via shell. Run:
                         /plugin marketplace add anthropics/claude-plugins-official
-                        /plugin install superpowers
-                        /plugin install pr-review-toolkit
-                      superpowers bundles ~14 process skills (brainstorming,
-                      systematic-debugging, TDD, writing-plans, etc.).
-                      pr-review-toolkit adds /review-pr + review subagents.
 
                       More plugins (marketplace, then install):
                         /plugin marketplace add DietrichGebert/ponytail

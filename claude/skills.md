@@ -158,17 +158,6 @@ The official Expo skill family. Framework skills are open source; the `eas-*` sk
 | `animate` | Builds a web animation by working through the decisions in the order that actually determines whether it feels right: should this animate at all, what purpose does it serve, which properties, which curve and duration, how it interrupts, how it exits. Writes the implementation, not just advice. |
 | `animate-expo` | The same discipline for React Native and Expo, where the constraints differ: which thread the animation runs on, spring versus timing, how a gesture hands off, how it degrades on a slow device. Uses Reanimated, Gesture Handler, Expo Router, and expo-haptics. Reach for this over `animate` in any RN app. |
 
-### UI/UX Pro Max suite (`nextlevelbuilder/ui-ux-pro-max-skill`)
-
-The `uipro` CLI installs seven skills; `install-skills.sh` keeps two. `design`,
-`ui-styling`, `design-system` and `brand` are removed because they overlap
-`impeccable` and `shadcn`; `slides` goes too because it needs `design-system`.
-
-| Skill | What it does |
-|---|---|
-| `ui-ux-pro-max` | Design intelligence for web, mobile and desktop UI, backed by searchable local data: 79 styles, 192 product palettes, 74 font pairings, 119 UX guidelines, 25 chart types and 22 stacks. Fires when designing, building, reviewing or fixing interfaces. |
-| `banner-design` | Banners for social, ads, website heroes and print, with several art-direction options per request. |
-
 ---
 
 ## Creative & media generation (`higgsfield-ai/skills`)
@@ -237,8 +226,6 @@ Plugins bundle a set of skills + agents + slash commands under one install. Enab
 
 | Plugin | What it adds |
 |---|---|
-| `superpowers` | A ~14-skill process pack that changes how the agent works, not just what it knows. Includes `brainstorming` (mandatory before creative work), `systematic-debugging` (mandatory for any bug/test failure), `test-driven-development`, `writing-plans` + `executing-plans` + `subagent-driven-development`, `verification-before-completion`, `requesting-code-review` + `receiving-code-review`, `dispatching-parallel-agents`, `using-git-worktrees`, `writing-skills`, `finishing-a-development-branch`, `using-superpowers` (the entry-point rule). If you install one plugin, install this one. |
-| `pr-review-toolkit` | Adds the `/review-pr` slash command plus a fleet of subagents: `code-reviewer`, `silent-failure-hunter`, `type-design-analyzer`, `comment-analyzer`, `pr-test-analyzer`, `code-simplifier`. Use before opening or merging a PR. |
 | `mcpmarket-me` | Bundles the `javascript` skill (core JS conventions, idioms, and modern practices, with references on async, functions, modules, objects and arrays, and JSDoc) plus hooks: a `SessionStart` hook that syncs skills on startup, and `PostToolUse` hooks that log skill invocations. Installed from a local directory marketplace at `~/.claude/plugins/mcpmarket-me`, so it needs re-adding from its upstream repo on a new machine (see [`config.md`](./config.md#5-plugin-marketplaces)). |
 | `ponytail` | "Lazy senior dev" mode: pushes every coding task toward the smallest complete change (YAGNI, stdlib first, no unrequested abstractions) and a short reply. Skills `ponytail`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`, `ponytail-review`, plus hooks that switch it on at session start and log each task to `~/.config/ponytail/band/<project>.csv`. Levels via `/ponytail lite\|full\|ultra`. |
 | `neon-postgres` | Neon's plugin: the seven `neon:*` skills plus the Neon MCP server (`https://mcp.neon.tech/mcp`, OAuth on first use). |
@@ -267,7 +254,6 @@ repo and path in `~/.agents/.skill-lock.json`.
 | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | `modern-web-guidance` | marketplace |
 | [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) | all 8 `higgsfield-*` skills | marketplace |
 | [emilkowalski/skills](https://github.com/emilkowalski/skills) | `animate`, `animate-expo` | marketplace |
-| [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max`, `banner-design` | `uipro init --ai claude --global` (script removes the other 5) |
 | [morluto/rea](https://github.com/morluto/rea/tree/main/.agents/skills/reverse-engineer-anything) | `reverse-engineer-anything` | marketplace |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `impeccable` | its own npm installer |
 | [michaelshimeles/rstack](https://github.com/michaelshimeles/rstack/tree/main/code-structure) | `code-structure` | standalone copy |
@@ -277,8 +263,7 @@ repo and path in `~/.agents/.skill-lock.json`.
 | [aj-geddes/useful-ai-prompts](https://github.com/aj-geddes/useful-ai-prompts/tree/main/skills/flutter-development) | `flutter-development` | standalone copy |
 | [bfollington/terma](https://github.com/bfollington/terma/tree/main/plugins/tsal/skills/godot) | `godot` | standalone copy |
 | [preston176/screen-demo-skill](https://github.com/preston176/screen-demo-skill) | `screen-demo` | git clone (on demand) |
-| [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) | `pr-review-toolkit`, `clangd-lsp` plugins | `/plugin install` |
-| [obra/superpowers](https://github.com/obra/superpowers) | `superpowers` plugin | `/plugin install` (via `claude-plugins-official`) |
+| [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) | `clangd-lsp` plugin | `/plugin install` |
 | [knoxgraeme/mcpmarket-plugin](https://github.com/knoxgraeme/mcpmarket-plugin) | `mcpmarket-me` plugin (`javascript` skill) | `/plugin install` |
 | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | `ponytail` plugin (6 `ponytail*` skills) | `/plugin install` |
 | [neondatabase/agent-skills](https://github.com/neondatabase/agent-skills) | `neon-postgres` plugin (7 `neon:*` skills + MCP) | `/plugin install` |
@@ -317,10 +302,9 @@ Find new skills via the `find-skills` skill inside Claude Code, or browse
 | Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | real folder in `~/.agents/skills/` (read by Codex, Cline, Gemini, Cursor, Copilot), symlinked from `~/.claude/skills/` | `npx skills add <owner/repo@skill> -g -y` |
 | Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | `skills/` in this repo, symlinked into `~/.agents/skills/` and `~/.claude/skills/` by `scripts/sync.py` | vendored in `skills/`. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
 | Own installer (impeccable) | real folder under `~/.claude/skills/` (sync.py links it into `~/.agents/skills/`), plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
-| Own installer (ui-ux-pro-max suite) | 2 real folders under `~/.claude/skills/` (the script deletes the other 5) (sync.py links them into `~/.agents/skills/`) | `npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global` |
 | Heavy (screen-demo, 454 MB) | real folder under `~/.agents/skills/` | install on demand; too big to bundle |
 | CLI-backed (the 8 `higgsfield-*` routers) | symlink under `~/.claude/skills/`, but useless without the CLI | `npx skills add` for the skill, then `npm i -g @higgsfield/cli && higgsfield login` |
-| Plugin-bundled (superpowers, pr-review-toolkit, mcpmarket-me) | under `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/` | `/plugin install <name>` from inside Claude Code |
+| Plugin-bundled (mcpmarket-me) | under `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/` | `/plugin install <name>` from inside Claude Code |
 | Account-synced (the `synced/` bucket) | `~/.claude/skills/synced/<uuid>/` | nothing to do. These come down with the claude.ai login, not from this machine. Do not copy or bundle them. |
 
 ---
