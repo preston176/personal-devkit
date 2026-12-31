@@ -43,7 +43,7 @@ Otherwise pick the section matching the argument. Unclear argument? Show the men
    `REPO/rules/AGENTS.md` into Cursor → Settings → Rules → User Rules; restart agents.
 
 ## sync
-`python3 REPO/scripts/sync.py [rules|skills|mcp|todos] --dry-run`, summarize, then run.
+`python3 REPO/scripts/sync.py [rules|skills|mcp|todos|hooks] --dry-run`, summarize, then run.
 Rules and own skills are symlinks, so edits are already live; only new skills,
 new tools and MCP changes need a sync.
 

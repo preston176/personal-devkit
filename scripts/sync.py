@@ -2,7 +2,7 @@
 """Point every installed AI tool at this repo. Safe to re-run; anything replaced
 goes to ~/.devkit-backups/<timestamp>/.
 
-    python3 scripts/sync.py [all|rules|skills|mcp|todos] [--dry-run]
+    python3 scripts/sync.py [all|rules|skills|mcp|todos|hooks] [--dry-run]
     python3 scripts/sync.py undo [--run YYYYMMDD-HHMMSS] [--dry-run]
     python3 scripts/sync.py remove-mcp NAME [--dry-run]
 
@@ -10,6 +10,7 @@ goes to ~/.devkit-backups/<timestamp>/.
   skills  skills/* -> ~/.agents/skills (+ tools that don't read it); tool-installed skills -> ~/.agents/skills
   mcp     mcp/servers.json -> each tool's MCP config (adds/updates only)
   todos   ~/Code/{personal,work,archive}/**/*.todo -> stored in ~/Code/todos, linked back; pull --rebase, push (private repo only)
+  hooks   this repo's git -> .githooks/ (core.hooksPath); pre-commit formats vscode/*.json
   undo    reverse the latest run (or --run) from its backup manifest; undo is itself undoable
   remove-mcp  remove a server from every tool (delete it from servers.json first); undoable
 
@@ -37,6 +38,7 @@ OWN_SKILLS = REPO / "skills"
 SERVERS = REPO / "mcp" / "servers.json"
 ENV_FILE = REPO / "mcp" / ".env"
 MDC_HEADER = "---\nalwaysApply: true\n---\n\n"
+HOOKS_DIR = ".githooks"
 
 
 def sync_rules(fs: Fs, home: Path, tools: list) -> None:
@@ -90,6 +92,19 @@ def run(cmd: list[str], cwd: Path | None = None) -> tuple[bool, str]:
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, str(e)
     return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def sync_hooks(fs: Fs) -> None:
+    """Point this repo's git at the tracked .githooks/ so a fresh clone gets the pre-commit hook."""
+    ok, current = run(["git", "-C", str(REPO), "config", "--get", "core.hooksPath"])
+    if ok and current == HOOKS_DIR:
+        return
+    if ok and current:
+        print(f"⚠️  git hooks: core.hooksPath is {current}, not {HOOKS_DIR}; left alone")
+        return
+    print(f"🪝 git hooks: core.hooksPath -> {HOOKS_DIR}")
+    if not fs.dry:
+        run(["git", "-C", str(REPO), "config", "core.hooksPath", HOOKS_DIR])
 
 
 def commit_todos(repo: Path, message: str) -> None:
@@ -238,7 +253,7 @@ def undo(fs: Fs, home: Path, tools: list, run_dir: Path) -> None:
 
 def main(argv=None, home: Path | None = None, tools: list | None = None, environ: dict | None = None) -> None:
     parser = argparse.ArgumentParser(description="Point every installed AI tool at this repo.")
-    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp", "todos", "undo", "remove-mcp"])
+    parser.add_argument("step", nargs="?", default="all", choices=["all", "rules", "skills", "mcp", "todos", "hooks", "undo", "remove-mcp"])
     parser.add_argument("name", nargs="?", help="remove-mcp: the server to remove")
     parser.add_argument("--run", help="undo: backup folder name under ~/.devkit-backups (default: latest)")
     parser.add_argument("--dry-run", "-n", action="store_true", help="show what would change, change nothing")
@@ -269,6 +284,8 @@ def main(argv=None, home: Path | None = None, tools: list | None = None, environ
         sync_mcp(fs, home, installed, environ)
     if args.step in ("all", "todos"):
         sync_todos(fs, home)
+    if args.step in ("all", "hooks"):
+        sync_hooks(fs)
     if fs.backed_up:
         print(f"💾 Backups in {fs.show(fs.backup_dir)}")
 

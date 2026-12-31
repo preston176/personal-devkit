@@ -116,9 +116,13 @@ class FakeHome(unittest.TestCase):
             return True, self.visibility
         if cmd[1:3] == ["status", "--porcelain"]:
             return True, "M x" if self.dirty else ""
+        if "core.hooksPath" in cmd:
+            if "--get" in cmd:
+                return self.hooks_path is not None, self.hooks_path or ""
+            self.hooks_path = cmd[-1]
         return True, ""
 
-    visibility, dirty = "PRIVATE", True
+    visibility, dirty, hooks_path = "PRIVATE", True, None
 
     def run_sync(self, *argv):
         out = io.StringIO()
@@ -608,6 +612,126 @@ class TodosRemote(FakeHome):
         self.git_repo()
         self.run_sync("todos", "--dry-run")
         self.assertEqual(self.calls, [])
+
+
+class Hooks(FakeHome):
+    """sync points this repo's git at the tracked .githooks/ folder."""
+
+    def test_sets_hooks_path_once(self):
+        out = self.run_sync("hooks")
+        self.assertEqual(self.hooks_path, ".githooks")
+        self.assertIn("core.hooksPath", out)
+        self.calls.clear()
+        again = self.run_sync("hooks")
+        self.assertFalse(any("--get" not in c for c in self.calls if "core.hooksPath" in c), self.calls)
+        self.assertEqual(again, "")
+
+    def test_dry_run_sets_nothing(self):
+        self.run_sync("hooks", "--dry-run")
+        self.assertIsNone(self.hooks_path)
+
+    def test_other_hooks_path_is_left_alone(self):
+        self.hooks_path = ".husky"
+        out = self.run_sync("hooks")
+        self.assertEqual(self.hooks_path, ".husky")
+        self.assertIn(".husky", out)
+
+
+class PreCommitHook(unittest.TestCase):
+    """Runs the real .githooks/pre-commit in a scratch repo with a stand-in formatter (no network)."""
+
+    HOOK = sync.REPO / ".githooks" / "pre-commit"
+    # Stand-in for prettier: strips trailing spaces; "BROKEN" in the input is a parse error (exit 2).
+    FORMATTER = """import sys
+t = sys.stdin.read()
+if "BROKEN" in t:
+    sys.exit("SyntaxError")
+sys.stdout.write("\\n".join(l.rstrip() for l in t.split("\\n")))
+"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = r = Path(self.tmp.name).resolve()
+        fmt = r.parent / (r.name + "-fmt.py")
+        fmt.write_text(self.FORMATTER)
+        self.addCleanup(fmt.unlink)
+        self.env = {**os.environ, "DEVKIT_JSONC_FORMATTER": f"{sys.executable} {fmt}"}
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@t")
+        self.git("config", "user.name", "t")
+        write(r / "vscode/settings.json", "{}\n")
+        write(r / "other.json", "{ }  \n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "init")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        import subprocess
+        return subprocess.run(["git", *args], cwd=self.repo, capture_output=True, text=True, check=True).stdout
+
+    def hook(self, env=None):
+        import subprocess
+        return subprocess.run(["bash", str(self.HOOK)], cwd=self.repo, capture_output=True, text=True, env=env or self.env)
+
+    def staged(self, path):
+        return self.git("show", f":{path}")
+
+    def test_staged_file_is_formatted_and_restaged(self):
+        write(self.repo / "vscode/settings.json", '{  \n  // keep\n  "a": 1,  \n}\n')
+        self.git("add", "vscode/settings.json")
+        r = self.hook()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.staged("vscode/settings.json"), '{\n  // keep\n  "a": 1,\n}\n')
+        self.assertEqual((self.repo / "vscode/settings.json").read_text(), '{\n  // keep\n  "a": 1,\n}\n')
+
+    def test_unstaged_and_other_files_are_untouched(self):
+        write(self.repo / "vscode/settings.json", "{  \n}\n")  # changed but not staged
+        write(self.repo / "other.json", "{ }    \n")
+        self.git("add", "other.json")
+        r = self.hook()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.repo / "vscode/settings.json").read_text(), "{  \n}\n")
+        self.assertEqual(self.staged("other.json"), "{ }    \n")
+
+    def test_partial_staging_formats_only_the_staged_copy(self):
+        write(self.repo / "vscode/settings.json", '{  \n  "a": 1\n}\n')
+        self.git("add", "vscode/settings.json")
+        write(self.repo / "vscode/settings.json", '{  \n  "a": 1,\n  "wip": 2  \n}\n')
+        r = self.hook()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.staged("vscode/settings.json"), '{\n  "a": 1\n}\n')
+        self.assertEqual((self.repo / "vscode/settings.json").read_text(), '{  \n  "a": 1,\n  "wip": 2  \n}\n')
+
+    def test_invalid_jsonc_blocks_the_commit_and_changes_nothing(self):
+        write(self.repo / "vscode/settings.json", "{ BROKEN  \n")
+        self.git("add", "vscode/settings.json")
+        r = self.hook()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("vscode/settings.json", r.stderr)
+        self.assertEqual(self.staged("vscode/settings.json"), "{ BROKEN  \n")
+
+    def test_already_formatted_is_a_no_op(self):
+        write(self.repo / "vscode/keybindings.json", "[]\n")
+        self.git("add", "vscode/keybindings.json")
+        before = self.git("ls-files", "-s")
+        r = self.hook()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git("ls-files", "-s"), before)
+
+    def test_deleted_file_is_skipped(self):
+        self.git("rm", "-q", "vscode/settings.json")
+        r = self.hook()
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_missing_formatter_warns_and_allows_the_commit(self):
+        write(self.repo / "vscode/settings.json", "{  \n}\n")
+        self.git("add", "vscode/settings.json")
+        r = self.hook({**self.env, "DEVKIT_JSONC_FORMATTER": "/nonexistent/prettier"})
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("skipped", r.stderr)
+        self.assertEqual(self.staged("vscode/settings.json"), "{  \n}\n")
 
 
 if __name__ == "__main__":

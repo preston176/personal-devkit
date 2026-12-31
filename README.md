@@ -92,11 +92,7 @@ Then OAuth into composio, firecrawl and Neon in each tool (`/mcp` in Claude Code
 
 ## Handy bits
 
-Format `vscode/settings.json` before committing:
-
-```bash
-jq . vscode/settings.json > tmp && mv tmp vscode/settings.json
-```
+`vscode/settings.json` and `keybindings.json` are formatted on commit by `.githooks/pre-commit` (prettier, comments kept). `./scripts/sync.py` turns the hook on.
 
 Back up before restoring (the agent dry run already prints these for you):
 

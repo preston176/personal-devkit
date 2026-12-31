@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Formats the staged copy of VS Code's JSONC files with prettier (comments kept).
+# Wired up by `./scripts/sync.py hooks` (git config core.hooksPath .githooks).
+# Skip once with `git commit --no-verify`.
+set -u
+
+FILES=(vscode/settings.json vscode/keybindings.json)
+# DEVKIT_JSONC_FORMATTER: tests swap in a stand-in so they need no network.
+FORMATTER=${DEVKIT_JSONC_FORMATTER:-npx --yes prettier@3}
+ARGS=(--parser jsonc --trailing-comma none)
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- "${FILES[@]}")
+[ -z "$staged" ] && exit 0
+
+# No prettier (offline, no Node): warn and let the commit through rather than block the devkit.
+if ! $FORMATTER --version </dev/null >/dev/null 2>&1; then
+  echo "pre-commit: JSONC formatting skipped ($FORMATTER not available)" >&2
+  exit 0
+fi
+
+tmp=$(mktemp)
+err=$(mktemp)
+trap 'rm -f "$tmp" "$err"' EXIT
+failed=0
+
+while IFS= read -r f; do
+  # Format the staged blob, not the working file, so `git add -p` commits only what was staged.
+  if ! git show ":$f" | $FORMATTER "${ARGS[@]}" --stdin-filepath "$f" >"$tmp" 2>"$err"; then
+    echo "pre-commit: $f is not valid JSONC, commit blocked:" >&2
+    sed 's/^/  /' "$err" >&2
+    failed=1
+    continue
+  fi
+  old=$(git rev-parse ":$f")
+  new=$(git hash-object -w "$tmp")
+  [ "$new" = "$old" ] && continue
+  if [ "$(git hash-object "$f")" = "$old" ]; then
+    cp "$tmp" "$f"
+  else
+    echo "pre-commit: formatted the staged $f; your unstaged edits to it are left as they were" >&2
+  fi
+  mode=$(git ls-files -s -- "$f" | cut -d' ' -f1)
+  git update-index --cacheinfo "$mode,$new,$f"
+done <<<"$staged"
+
+exit $failed
