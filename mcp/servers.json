@@ -14,7 +14,6 @@
     "headers": { "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}" }
   },
   "excalidraw": { "command": "npx", "args": ["-y", "@scofieldfree/excalidraw-mcp"] },
-  "firebase": { "command": "npx", "args": ["-y", "firebase-tools", "experimental:mcp"] },
   "firecrawl": { "url": "https://mcp.firecrawl.dev/v2/mcp-oauth" },
   "Neon": { "url": "https://mcp.neon.tech/mcp" },
   "paper": { "command": "${HOME}/.paper/bin/paper", "args": ["mcp"] },
