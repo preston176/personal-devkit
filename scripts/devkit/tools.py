@@ -29,7 +29,6 @@ _VSCODE = "Library/Application Support/Code/User" if sys.platform == "darwin" el
 _CLINE_EXT = f"{_VSCODE}/globalStorage/saoudrizwan.claude-dev"
 
 TOOLS = [
-    Tool("generic", ".", rules="AGENTS.md"),
     Tool("claude", ".claude", rules=".claude/CLAUDE.md", skills=".claude/skills", mcp=".claude.json", mcp_format="claude",
          mcp_skip=frozenset({"Neon"})),  # the neon plugin ships its own Neon MCP server
     Tool("codex", ".codex", rules=".codex/AGENTS.md", mcp=".codex/config.toml", mcp_format="codex"),
@@ -43,6 +42,7 @@ TOOLS = [
 
 # Old per-tool rule copies whose content now lives in rules/AGENTS.md; moved to backup if found.
 RETIRED_RULES = [
+    "AGENTS.md",  # old generic ~/AGENTS.md link: Claude Code read it as well as ~/.claude/CLAUDE.md, loading the rules twice
     ".claude/rules/context7.md",
     ".cursor/rules/code-reuse.mdc",
     ".cursor/rules/context7.mdc",

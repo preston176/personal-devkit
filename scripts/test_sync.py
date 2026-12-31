@@ -86,6 +86,7 @@ class FakeHome(unittest.TestCase):
         self.home = h = Path(self.tmp.name).resolve()
         write(h / ".claude/CLAUDE.md", "old rules")
         write(h / ".claude/rules/context7.md", "retired")
+        (h / "AGENTS.md").symlink_to(sync.RULES)  # old generic link: Claude loaded the rules twice from ~
         write(h / ".claude/skills/installer-skill/SKILL.md", "fresh")
         write(h / ".claude/skills/synced/x/SKILL.md", "private")
         write(h / ".agents/skills/installer-skill/SKILL.md", "stale copy")
@@ -153,7 +154,8 @@ class FullSync(FakeHome):
         self.run_sync()
         # rules
         self.assertEqual(os.readlink(h / ".claude/CLAUDE.md"), str(sync.RULES))
-        self.assertEqual(os.readlink(h / "AGENTS.md"), str(sync.RULES))
+        self.assertFalse(os.path.lexists(h / "AGENTS.md"))
+        self.assertEqual(len([p for p in (h / ".devkit-backups").rglob("AGENTS.md") if p.is_symlink()]), 1)
         self.assertTrue((h / ".cursor/rules/AGENTS.mdc").read_text().startswith(sync.MDC_HEADER))
         self.assertFalse((h / ".claude/rules/context7.md").exists())
         self.assertEqual(len(list((h / ".devkit-backups").rglob("context7.md"))), 1)
