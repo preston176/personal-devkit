@@ -37,6 +37,12 @@ Duplicated code is a bug. Treat these as hard rules, not suggestions:
 
 - Keep a `todo.todo` (or any `*.todo`) file at the repo root as a per-project scratchpad for what's done, what's pending, and open blockers. Gitignored by convention (`*.todo` and `todo.todo` in `.gitignore`; add them if missing). Update it as the work progresses so the next session has context without having to re-derive it. Prefer it to inline chat summaries for anything that outlives one conversation.
 
+## Folder-scoped skill packs
+
+Some skill packs load only when the session starts in their folder, so they don't fill every context. If a task falls under one and the session isn't running there, stop and ask whether the user wants to restart in that folder before doing the work. Never reinstall a pack globally.
+
+- Security (bug bounty, pentest, red team, recon, OSINT, vulnerability hunting, `/hunt`, `/recon`): `~/Code/personal/bughunter`
+
 ## Library docs
 
 - For any library, framework, SDK, API, CLI or cloud service, look up current docs with the Context7 MCP server (follow its own instructions) before web search, even when you think you know the answer.

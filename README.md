@@ -45,6 +45,8 @@ Source of truth: [`scripts/devkit/tools.py`](./scripts/devkit/tools.py). This ta
 
 `~/AGENTS.md` is also linked. Cursor's editor ignores `~/.cursor/rules` (only self-hosted workers read it), so paste `rules/AGENTS.md` into Cursor Settings → Rules → User Rules once. MCP sync only adds or updates the servers in `servers.json`; servers a tool has on its own stay, and per-tool flags (`disabled`, `tools`, `enabled`) are kept.
 
+**Folder-scoped packs.** Big packs used for one kind of work stay out of the global skills and live in their own folder, so they load only when a session starts there. `rules/AGENTS.md` (section "Folder-scoped skill packs") lists each one, so any agent asks you to switch when a task needs it. Today: the security pack (83 skills, `/hunt` etc.) in `~/Code/personal/bughunter/.claude/`. To add one, move its skills into `<folder>/.claude/skills/` and add a line to that section.
+
 New to skills? Start with [`claude/skills.md`](./claude/skills.md): it walks every one I have, grouped by purpose, with the trigger phrase that fires it.
 
 ## Option A — Let an agent do it (recommended)

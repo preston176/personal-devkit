@@ -271,6 +271,11 @@ cat <<'EOF'
                       the Anthropic login, same as the claude.ai connectors in
                       claude/config.md. Do not copy or bundle them.
 
+   • bughunter      → folder-scoped on purpose (~13k tokens if global). Lives
+                      in ~/Code/personal/bughunter/.claude/{skills,commands};
+                      start Claude there for security work. Never install it
+                      into ~/.claude or ~/.agents. See rules/AGENTS.md.
+
    • screen-demo    → 454 MB (Remotion + Steel browser deps). Install only
                       if you actually need it:
                         git clone https://github.com/preston176/screen-demo-skill.git \
