@@ -49,7 +49,6 @@ MARKETPLACE_SKILLS=(
   "vercel-labs/agent-skills@vercel-react-best-practices"
   "vercel-labs/agent-skills@vercel-react-native-skills"
   "vercel-labs/agent-skills@vercel-react-view-transitions"
-  "vercel-labs/agent-skills@web-design-guidelines"
 
   # Expo / EAS — github.com/expo/skills
   "expo/skills@expo-router"
@@ -87,8 +86,7 @@ MARKETPLACE_SKILLS=(
   "mattpocock/skills@grilling"
   "mattpocock/skills@grill-me"
 
-  # Test-driven development + bug diagnosis loop (github.com/mattpocock/skills)
-  "mattpocock/skills@tdd"
+  # Bug diagnosis loop (github.com/mattpocock/skills)
   "mattpocock/skills@diagnosing-bugs"
 
   # Modern web platform guidance (github.com/GoogleChrome/modern-web-guidance)
@@ -109,7 +107,6 @@ MARKETPLACE_SKILLS=(
   # Motion & design engineering (github.com/emilkowalski/skills)
   "emilkowalski/skills@animate"
   "emilkowalski/skills@animate-expo"
-  "emilkowalski/skills@emil-design-eng"
 
   # REA reverse engineering (github.com/morluto/rea)
   # Instructions only. Section 5 below sets up the REA MCP server + Ghidra.
@@ -190,13 +187,14 @@ npx -y impeccable@latest install --global --providers claude --yes \
 # ---------- 4b. UI/UX Pro Max suite (its own npm CLI) ----------
 #
 # github.com/nextlevelbuilder/ui-ux-pro-max-skill. One command installs seven
-# skills into ~/.claude/skills: ui-ux-pro-max, design, banner-design, brand,
-# design-system, slides, ui-styling. Without --global it writes into the
+# skills into ~/.claude/skills; we keep ui-ux-pro-max and banner-design. Without --global it writes into the
 # current project's .claude/skills instead.
 
-echo "🎨 Installing UI/UX Pro Max suite (7 design skills)..."
+echo "🎨 Installing UI/UX Pro Max suite (keeps 2 of its 7 skills)..."
 npx -y -p ui-ux-pro-max-cli uipro init --ai claude --global < /dev/null \
   || echo "  (skipped: install failed or already present)"
+# design, ui-styling, design-system and brand overlap impeccable + shadcn; slides needs design-system: drop them.
+rm -rf "$HOME/.claude/skills/"{design,ui-styling,design-system,brand,slides}
 
 # ---------- 5. REA MCP server + Ghidra (macOS arm64 only) ----------
 #

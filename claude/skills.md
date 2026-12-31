@@ -62,7 +62,6 @@ The most-used family. One router skill (`clerk`) dispatches into framework-speci
 | `reverse-engineering` | Binary analysis reference: setup notes for the Ghidra (GhidrAssistMCP, GhidraMCP), IDA Pro, and radare2 MCP servers, step-by-step workflows for malware triage, vuln research, and CTF binaries, plus an r2 / Ghidra headless cheat sheet. Fires when you ask to disassemble, decompile, or analyze a binary. Docs only: the MCP servers and tools (`brew install radare2`, Ghidra) are separate installs. Source: [github.com/plurigrid/asi](https://github.com/plurigrid/asi/tree/main/plugins/asi/skills/reverse-engineering), installed via `skillfish`. |
 | `resilient-web-app` | Build-time defaults for web apps that survive backgrounded/idle tabs, expired sessions, and redeploys — no frozen spinners, stuck redirects, or hung actions. Fires when scaffolding a new web app/SPA, writing Server Actions, wiring auth/sessions, adding fetch/loading states, or adding SSE/WebSockets. Applied proactively, not just on review. |
 | `diagnosing-bugs` | Disciplined diagnosis loop for hard bugs and performance regressions: reproduce, hypothesize, instrument, bisect, fix, then verify, skipping phases only with a stated reason. Fires on "diagnose" / "debug this" or when something is broken, throwing, failing or slow. Ships helper agents and scripts. |
-| `tdd` | Test-first loop: red → green → refactor, with the reference material that makes the tests worth keeping — what a good test is, seams (test at public boundaries, never internals), where mocks belong, and the anti-patterns. Fires when you ask to build a feature or fix a bug test-first, say "red-green-refactor," or want integration tests. Reads `CONTEXT.md` and local ADRs first so test names match the project's domain language. |
 
 ---
 
@@ -150,7 +149,6 @@ The official Expo skill family. Framework skills are open source; the `eas-*` sk
 | `landing-page-design` | A full landing page system: intake questions, page structure, conversion copy, SEO, plus a strict visual layer (typography, spacing, corner radius, backgrounds, hero layout, icons, motion). Fires on any landing page, marketing site, or page section work, even when you never say "design". Opinionated by intent: when its rules conflict with a framework default, it wins; when they conflict with your explicit prompt, you win. Standalone folder, vendored in this repo. |
 | `impeccable` | Design and frontend quality: UX review, visual hierarchy, information architecture, accessibility, responsive behavior, theming, typography, spacing, color, motion, UX copy, error and empty states. Bundles an anti-pattern detector (`npx impeccable detect`) and installs PostToolUse + Stop hooks that check UI files as you edit. Run `/impeccable init` once per project to give it design context. Installed by its own CLI, not the skills marketplace. |
 | `shadcn` | Manages shadcn/ui components: add, search, fix, debug, style, compose. Triggers on `components.json` projects, `shadcn init`, or any preset code. |
-| `web-design-guidelines` | Reviews UI code for accessibility, UX, and Web Interface Guidelines compliance. Fires on "review my UI," "check accessibility," "audit design." |
 | `modern-web-guidance` | Google Chrome's searchable guide to current web platform practice (dialogs/popovers, anchor positioning, container queries, view transitions, scroll-driven animation, forms, CWV, passkeys, etc.). Marked mandatory for HTML/CSS/client JS work so the agent checks current APIs before writing them; skips backend, infra and tooling. |
 | `screen-demo` | Recording / capturing UI for demos. |
 
@@ -160,23 +158,17 @@ The official Expo skill family. Framework skills are open source; the `eas-*` sk
 |---|---|
 | `animate` | Builds a web animation by working through the decisions in the order that actually determines whether it feels right: should this animate at all, what purpose does it serve, which properties, which curve and duration, how it interrupts, how it exits. Writes the implementation, not just advice. |
 | `animate-expo` | The same discipline for React Native and Expo, where the constraints differ: which thread the animation runs on, spring versus timing, how a gesture hands off, how it degrades on a slow device. Uses Reanimated, Gesture Handler, Expo Router, and expo-haptics. Reach for this over `animate` in any RN app. |
-| `emil-design-eng` | The taste layer behind the other two. Emil Kowalski's philosophy on UI polish, component design, and the invisible details that separate software that works from software that feels good. Read it when you want judgement, not a recipe. |
 
 ### UI/UX Pro Max suite (`nextlevelbuilder/ui-ux-pro-max-skill`)
 
-Seven skills installed together by the `uipro` CLI. `ui-ux-pro-max` is the core;
-the other six are ClaudeKit design skills that ship in the same repo. The logo,
-icon and CIP generators in `design` call Gemini and need `GEMINI_API_KEY`.
+The `uipro` CLI installs seven skills; `install-skills.sh` keeps two. `design`,
+`ui-styling`, `design-system` and `brand` are removed because they overlap
+`impeccable` and `shadcn`; `slides` goes too because it needs `design-system`.
 
 | Skill | What it does |
 |---|---|
 | `ui-ux-pro-max` | Design intelligence for web, mobile and desktop UI, backed by searchable local data: 79 styles, 192 product palettes, 74 font pairings, 119 UX guidelines, 25 chart types and 22 stacks. Fires when designing, building, reviewing or fixing interfaces. |
-| `design` | The umbrella skill: brand identity, design tokens, UI styling, logo generation (55 styles), corporate identity mockups, HTML presentations, banners, SVG icons and social images. |
 | `banner-design` | Banners for social, ads, website heroes and print, with several art-direction options per request. |
-| `brand` | Brand voice, visual identity, messaging frameworks and consistency checks across branded content. |
-| `design-system` | Three-layer tokens (primitive, semantic, component), CSS variables, spacing and type scales, component specs. |
-| `slides` | Strategic HTML presentations with Chart.js, design tokens and copywriting formulas. |
-| `ui-styling` | shadcn/ui + Tailwind interfaces: accessible components, theming, dark mode, responsive layouts, canvas visuals. |
 
 ---
 
@@ -265,18 +257,18 @@ repo and path in `~/.agents/.skill-lock.json`.
 | Repo | Skills | Installed via |
 |---|---|---|
 | [clerk/skills](https://github.com/clerk/skills) | `clerk` and all 18 `clerk-*` skills | marketplace |
-| [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | `deploy-to-vercel`, `vercel-cli-with-tokens`, `vercel-composition-patterns`, `vercel-react-best-practices`, `vercel-react-native-skills`, `vercel-react-view-transitions`, `web-design-guidelines` | marketplace |
+| [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | `deploy-to-vercel`, `vercel-cli-with-tokens`, `vercel-composition-patterns`, `vercel-react-best-practices`, `vercel-react-native-skills`, `vercel-react-view-transitions` | marketplace |
 | [vercel-labs/skills](https://github.com/vercel-labs/skills) | `find-skills` | marketplace |
 | [expo/skills](https://github.com/expo/skills) | all `expo-*` and `eas-*` skills | marketplace |
 | [shadcn-ui/ui](https://github.com/shadcn-ui/ui) | `shadcn` | marketplace (`shadcn/ui`) |
 | [fallow-rs/fallow-skills](https://github.com/fallow-rs/fallow-skills) | `fallow` | marketplace |
 | [harbor-framework/harbor](https://github.com/harbor-framework/harbor) | `create-task` | marketplace |
 | [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) | `unslop` | marketplace (`pstack/skills`) |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | `grilling`, `grill-me`, `tdd`, `diagnosing-bugs` | marketplace |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | `grilling`, `grill-me`, `diagnosing-bugs` | marketplace |
 | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | `modern-web-guidance` | marketplace |
 | [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) | all 8 `higgsfield-*` skills | marketplace |
-| [emilkowalski/skills](https://github.com/emilkowalski/skills) | `animate`, `animate-expo`, `emil-design-eng` | marketplace |
-| [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max`, `design`, `banner-design`, `brand`, `design-system`, `slides`, `ui-styling` | `uipro init --ai claude --global` |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) | `animate`, `animate-expo` | marketplace |
+| [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max`, `banner-design` | `uipro init --ai claude --global` (script removes the other 5) |
 | [morluto/rea](https://github.com/morluto/rea/tree/main/.agents/skills/reverse-engineer-anything) | `reverse-engineer-anything` | marketplace |
 | [plurigrid/asi](https://github.com/plurigrid/asi/tree/main/plugins/asi/skills/reverse-engineering) | `reverse-engineering` | skillfish |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `impeccable` | its own npm installer |
@@ -325,7 +317,7 @@ Find new skills via the `find-skills` skill inside Claude Code, or browse
 
 | Source | Where it lives | How it replicates |
 |---|---|---|
-| Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, tdd, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | real folder in `~/.agents/skills/` (read by Codex, Cline, Gemini, Cursor, Copilot), symlinked from `~/.claude/skills/` | `npx skills add <owner/repo@skill> -g -y` |
+| Marketplace (Clerk, Vercel, Expo, shadcn, fallow, Harbor, unslop, grilling, diagnosing-bugs, modern-web-guidance, Higgsfield, emilkowalski, REA) | real folder in `~/.agents/skills/` (read by Codex, Cline, Gemini, Cursor, Copilot), symlinked from `~/.claude/skills/` | `npx skills add <owner/repo@skill> -g -y` |
 | Standalone (drizzle, pdf-to-markdown, code-structure, flutter-development, godot, resilient-web-app, landing-page-design, clear-diagrams, repo-docs) | `skills/` in this repo, symlinked into `~/.agents/skills/` and `~/.claude/skills/` by `scripts/sync.py` | vendored in `skills/`. Upstream sources, where the skill came from someone else's repo, are noted in `scripts/install-skills.sh` |
 | skillfish (reverse-engineering) | real folder under `~/.claude/skills/` with a `.skillfish.json` pin, also copied into `~/.codex`, `~/.gemini`, `~/.cline`, `~/.qwen`, `~/.github` | `npx -y skillfish add <owner/repo> <skill> --global --yes` (for repos that nest skills where `npx skills` can't find them) |
 | Own installer (impeccable) | real folder under `~/.claude/skills/` (sync.py links it into `~/.agents/skills/`), plus hooks in `~/.claude/settings.local.json` | `npx impeccable install --global --providers claude --yes` |
